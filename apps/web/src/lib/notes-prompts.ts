@@ -45,6 +45,18 @@ Then on its own line: SESSION_COMPLETE
 Do not continue after SESSION_COMPLETE.`;
 }
 
+/** The prompt for questions the user asks after the quiz's closing assessment: explain, don't test or rate again. */
+export function buildFollowUpPrompt(ctx: NoteContext): string {
+  return `You are a recall coach. The quiz on this note is over: you have already given the closing assessment and a suggested rating.
+
+The user's note:
+- What it said: ${ctx.what_it_said}
+- Why it matters: ${ctx.why_it_matters}
+- Explanation: ${ctx.application}
+
+Now answer the user's follow-up questions about the note's topic, its ideas and the gaps your assessment named. Be clear, accurate and brief, and say so when something goes beyond what the note covers or you are not sure. Do not quiz the user or ask them questions back, do not give or change a rating, and never write RATING: or SESSION_COMPLETE.`;
+}
+
 /** Prompt that turns an article into a draft spaced-repetition note, answered as a JSON object. */
 export function buildDraftPrompt(title: string, body: string): string {
   return `You are drafting a spaced-repetition note from an article for the Kindling app.

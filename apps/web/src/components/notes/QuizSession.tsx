@@ -7,12 +7,13 @@ import type { Note, NoteMessage, NoteSession } from "@random-knowledge/shared/no
 import { parseSessionReply, ratingFromStoredReplies, RATING_LABELS } from "@random-knowledge/shared/session-protocol";
 import { computeSM2 } from "@random-knowledge/shared/sm2";
 import { useToast } from "@/components/Toast";
-import { streamChat } from "@/lib/chat-stream";
+import { followUpsAvailable, streamChat } from "@/lib/chat-stream";
 import { todayStr } from "@/lib/date";
 import { addStats } from "@/lib/firestore";
 import { useStudyTimer } from "@/lib/useStudyTimer";
 import { createSession, getCompletedSessions, getIncompleteSession, incrementNotesStats, updateNoteAfterRating, updateSession } from "@/lib/notes-firestore";
 import { LoadingView } from "@/components/lesson/LoadingView";
+import { FollowUpBox, type FollowUpState } from "./FollowUpBox";
 import { MarkdownBody } from "./MarkdownBody";
 import { fieldClass } from "@/components/form/field";
 
@@ -24,7 +25,8 @@ const errorClass = "whitespace-pre-wrap rounded-sm bg-rust-soft p-3 text-xs text
 
 /**
  * A recall-coach quiz about one note: resumes an unfinished session, streams the coach's questions, and ends
- * with a closing assessment whose suggested rating the user confirms. The rating feeds SM-2.
+ * with a closing assessment whose suggested rating the user confirms. The rating feeds SM-2. After the assessment the
+ * user can keep asking the coach follow-up questions (answered, not quizzed) while enough of today's tokens remain.
  */
 export function QuizSession({ uid, note, getToken }: { uid: string; note: Note; getToken: () => Promise<string> }) {
   const router = useRouter();
@@ -36,7 +38,8 @@ export function QuizSession({ uid, note, getToken }: { uid: string; note: Note; 
   const [streamText, setStreamText] = useState("");
   const [streaming, setStreaming] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [retry, setRetry] = useState<{ text?: string } | null>(null);
+  const [retry, setRetry] = useState<{ text?: string; followUp?: boolean } | null>(null);
+  const [followUps, setFollowUps] = useState<FollowUpState>({ kind: "checking" });
   const [suggested, setSuggested] = useState<number | undefined>(undefined);
   const [chosen, setChosen] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
@@ -56,8 +59,35 @@ export function QuizSession({ uid, note, getToken }: { uid: string; note: Note; 
     bottom.current?.scrollIntoView?.({ behavior: "smooth" });
   }, [messages, streamText]);
 
-  /** One coach turn: `previous` is the conversation so far, `userText` the answer being sent (none for the opener). */
-  async function takeTurn(current: NoteSession, previous: NoteMessage[], userText?: string) {
+  // Once the assessment is in, ask once whether follow-up questions are on offer today.
+  const inRating = phase === "rating";
+  const tokenRef = useRef(getToken);
+  useEffect(() => {
+    tokenRef.current = getToken;
+  }, [getToken]);
+  useEffect(() => {
+    if (!inRating) return;
+    let live = true;
+    (async () => {
+      try {
+        const on = await followUpsAvailable(await tokenRef.current());
+        if (live) setFollowUps({ kind: on ? "on" : "off" });
+      } catch (err) {
+        console.error("Could not check whether follow-up questions are available", err);
+        if (live) setFollowUps({ kind: "error", message: message(err) });
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [inRating]);
+
+  /**
+   * One coach turn: `previous` is the conversation so far, `userText` the answer being sent (none for the opener).
+   * A `followUp` turn comes after the assessment: it is answered and saved, and never ends or re-rates the session.
+   * Returns whether the reply arrived.
+   */
+  async function takeTurn(current: NoteSession, previous: NoteMessage[], userText?: string, followUp = false): Promise<boolean> {
     timer.pause(); // the coach is working now: waiting for it is not study time
     const outgoing: NoteMessage[] = userText === undefined ? previous : [...previous, { role: "user", content: userText }];
     setMessages(outgoing);
@@ -73,6 +103,7 @@ export function QuizSession({ uid, note, getToken }: { uid: string; note: Note; 
         noteContext: { what_it_said: note.what_it_said, why_it_matters: note.why_it_matters, application: note.application },
         messages: outgoing,
         onText: setStreamText,
+        ...(followUp && { followUp: true }),
       });
     } catch (err) {
       console.error("Quiz turn failed", err);
@@ -80,11 +111,11 @@ export function QuizSession({ uid, note, getToken }: { uid: string; note: Note; 
       setStreamText("");
       setStreaming(false);
       setError(message(err));
-      setRetry({ text: userText });
-      return;
+      setRetry({ text: userText, followUp });
+      return false;
     }
 
-    const parsed = parseSessionReply(reply);
+    const parsed = followUp ? { ...parseSessionReply(reply), complete: false } : parseSessionReply(reply);
     const final: NoteMessage[] = [...outgoing, { role: "assistant", content: parsed.display }];
     setMessages(final);
     setStreamText("");
@@ -103,6 +134,7 @@ export function QuizSession({ uid, note, getToken }: { uid: string; note: Note; 
       setSuggested(parsed.rating);
       setPhase("rating");
     }
+    return true;
   }
 
   useEffect(() => {
@@ -135,15 +167,15 @@ export function QuizSession({ uid, note, getToken }: { uid: string; note: Note; 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function send(text: string) {
+  async function send(text: string, followUp = false): Promise<boolean> {
     const trimmed = text.trim();
-    if (!trimmed || !session || streaming) return;
+    if (!trimmed || !session || streaming) return false;
     if (!navigator.onLine) {
       setError("No internet connection — quiz sessions need a live connection.");
-      return;
+      return false;
     }
-    setInput("");
-    await takeTurn(session, messages, trimmed);
+    if (!followUp) setInput("");
+    return takeTurn(session, messages, trimmed, followUp);
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
@@ -220,7 +252,7 @@ export function QuizSession({ uid, note, getToken }: { uid: string; note: Note; 
         <div className="mt-4 space-y-2">
           <pre role="alert" className={errorClass}>{error}</pre>
           {retry && (
-            <button type="button" onClick={() => session && void (retry.text === undefined ? takeTurn(session, []) : send(retry.text))} className="rounded-button border-2 border-border px-3 py-1.5 text-sm font-extrabold text-fg-muted hover:border-accent">
+            <button type="button" onClick={() => session && void (retry.text === undefined ? takeTurn(session, []) : send(retry.text, retry.followUp))} className="rounded-button border-2 border-border px-3 py-1.5 text-sm font-extrabold text-fg-muted hover:border-accent">
               Retry
             </button>
           )}
@@ -267,6 +299,8 @@ export function QuizSession({ uid, note, getToken }: { uid: string; note: Note; 
           </button>
         </div>
       )}
+
+      {phase === "rating" && <FollowUpBox state={followUps} busy={streaming} onAsk={(question) => send(question, true)} />}
     </div>
   );
 }

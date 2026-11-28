@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { POST } from "./route";
+import { GET, POST } from "./route";
 import { verifyIdToken } from "@/lib/firebase-admin";
 
 const mockCreate = vi.hoisted(() => vi.fn());
@@ -120,5 +120,41 @@ describe("streaming", () => {
 
     expect(text).toContain(JSON.stringify({ error: "connection reset" }));
     expect(text).not.toContain("[DONE]");
+  });
+});
+
+describe("follow-up questions after the closing assessment", () => {
+  const closed = [{ role: "assistant", content: "Q0" }, { role: "user", content: "A0" }, { role: "assistant", content: "Verdict.\n\nSuggested rating: hot" }, { role: "user", content: "Why does that happen?" }];
+  const get = (authorization = "Bearer token") => GET(new Request("http://localhost/api/notes/chat", { headers: { authorization } }));
+
+  it("says whether follow-ups are on offer: only while enough of today's tokens remain", async () => {
+    expect((await get("")).status).toBe(401);
+    expect(await (await get()).json()).toEqual({ followUps: true });
+    fetchMock.mockResolvedValue(Response.json({ tokens: 240_000 }));
+    expect(await (await get()).json()).toEqual({ followUps: false });
+  });
+
+  it("fails closed, with the reason, when it can't tell", async () => {
+    fetchMock.mockRejectedValue(new Error("network down"));
+    const res = await get();
+    expect(res.status).toBe(503);
+    expect((await res.json()).error).toContain("network down");
+  });
+
+  it("answers a follow-up with a prompt that explains instead of quizzing or rating again", async () => {
+    await POST(request({ noteContext, messages: closed, followUp: true }));
+    const system = mockCreate.mock.calls[0][0].messages[0].content;
+    expect(system).toContain("WHAT_TEXT");
+    expect(system).toMatch(/quiz on this note is over/i);
+    expect(system).toMatch(/do not .*rating/i);
+    expect(system).not.toContain("main question");
+  });
+
+  it("stops follow-ups once the day's budget is nearly used, keeping the rest for lessons", async () => {
+    fetchMock.mockResolvedValue(Response.json({ tokens: 240_000 }));
+    const res = await POST(request({ noteContext, messages: closed, followUp: true }));
+    expect(res.status).toBe(429);
+    expect((await res.json()).error).toMatch(/follow-up/i);
+    expect(mockCreate).not.toHaveBeenCalled();
   });
 });

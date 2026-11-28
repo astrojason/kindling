@@ -71,17 +71,20 @@ export async function streamChatWith(
     noteContext,
     messages,
     onText,
+    followUp = false,
   }: {
     token: string;
     noteContext: { what_it_said: string; why_it_matters: string; application: string };
     messages: NoteMessage[];
     onText: (textSoFar: string) => void;
+    /** A question after the closing assessment: answered, not quizzed or rated. */
+    followUp?: boolean;
   },
 ): Promise<string> {
   const res = await fetchImpl(`${baseUrl}/api/notes/chat`, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ noteContext, messages }),
+    body: JSON.stringify({ noteContext, messages, ...(followUp && { followUp: true }) }),
   });
   if (!res.ok) {
     const data = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));

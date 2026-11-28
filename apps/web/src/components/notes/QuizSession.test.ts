@@ -5,7 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Note, NoteSession } from "@random-knowledge/shared/notes";
 import { computeSM2 } from "@random-knowledge/shared/sm2";
-import { streamChat } from "@/lib/chat-stream";
+import { followUpsAvailable, streamChat } from "@/lib/chat-stream";
 import { nowMs } from "@/lib/clock";
 import { addStats } from "@/lib/firestore";
 import { todayStr } from "@/lib/date";
@@ -16,7 +16,7 @@ const push = vi.hoisted(() => vi.fn());
 const toast = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 vi.mock("@/components/Toast", () => ({ useToast: () => toast }));
-vi.mock("@/lib/chat-stream", () => ({ streamChat: vi.fn() }));
+vi.mock("@/lib/chat-stream", () => ({ streamChat: vi.fn(), followUpsAvailable: vi.fn() }));
 vi.mock("@/lib/clock", () => ({ nowMs: vi.fn() }));
 vi.mock("@/lib/firestore", () => ({ addStats: vi.fn() }));
 vi.mock("@/lib/notes-firestore", () => ({
@@ -43,6 +43,7 @@ beforeEach(() => {
   vi.mocked(addStats).mockResolvedValue(undefined);
   vi.mocked(nowMs).mockReturnValue(0);
   vi.mocked(streamChat).mockResolvedValue("What is a black hole?");
+  vi.mocked(followUpsAvailable).mockResolvedValue(true);
   container = document.createElement("div");
   root = createRoot(container);
 });
@@ -272,5 +273,51 @@ describe("time spent", () => {
     expect(toast).toHaveBeenCalledWith(expect.stringContaining("stats down"));
     expect(toast).not.toHaveBeenCalledWith("Recall saved.");
     expect(push).toHaveBeenCalledWith("/notes/n1");
+  });
+});
+
+describe("follow-up questions after the suggested rating", () => {
+  const followUpBox = () => container.querySelector("textarea[aria-label='Follow-up question']") as HTMLTextAreaElement | null;
+  const finish = async () => {
+    await render();
+    vi.mocked(streamChat).mockResolvedValue(CLOSING);
+    await answer("A region of no escape");
+  };
+
+  it("lets the user keep asking once the assessment is in, and keeps the rating on offer", async () => {
+    await finish();
+    expect(followUpBox()).not.toBeNull();
+    vi.mocked(streamChat).mockResolvedValue("Because nothing outruns light there.");
+    await setValue(followUpBox()!, "Why can't light escape?");
+    await click(button("Ask"));
+
+    const call = vi.mocked(streamChat).mock.calls.at(-1)![0];
+    expect(call.followUp).toBe(true);
+    expect(call.messages.at(-1)).toEqual({ role: "user", content: "Why can't light escape?" });
+    expect(container.textContent).toContain("Because nothing outruns light there.");
+    expect(vi.mocked(updateSession).mock.calls.at(-1)![2]).toEqual({ messages: expect.arrayContaining([{ role: "assistant", content: "Because nothing outruns light there." }]) });
+    // Still the same rating, and still waiting to be saved.
+    expect(container.querySelector("button[aria-label='Rate 4 hot']")?.getAttribute("aria-pressed")).toBe("true");
+    expect(button("Save rating")).toBeDefined();
+  });
+
+  it("offers follow-ups on a finished session that is reopened for its rating too", async () => {
+    vi.mocked(getCompletedSessions).mockResolvedValue([session({ messages: [{ role: "assistant", content: "Verdict.\n\nSuggested rating: hot" }], completed_at: {} as never, suggested_rating: 4 })]);
+    await render();
+    expect(followUpBox()).not.toBeNull();
+  });
+
+  it("offers none when today's tokens are nearly used up, and says so", async () => {
+    vi.mocked(followUpsAvailable).mockResolvedValue(false);
+    await finish();
+    expect(followUpBox()).toBeNull();
+    expect(container.textContent).toMatch(/follow-up questions are paused/i);
+  });
+
+  it("shows why it could not check, in full", async () => {
+    vi.mocked(followUpsAvailable).mockRejectedValue(new Error("Token tracker unreachable: 500"));
+    await finish();
+    expect(followUpBox()).toBeNull();
+    expect(container.querySelector("[role='alert']")?.textContent).toContain("Token tracker unreachable: 500");
   });
 });

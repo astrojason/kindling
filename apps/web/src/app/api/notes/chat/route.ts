@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { authorizeAppUser } from "@/lib/api-auth";
 import { reportTokens, tokenBudgetGate } from "@/lib/budget-gate";
-import { buildSystemPrompt, type NoteContext } from "@/lib/notes-prompts";
+import { buildFollowUpPrompt, buildSystemPrompt, type NoteContext } from "@/lib/notes-prompts";
 import { getOpenAI, NOTES_MODEL } from "@/lib/openai-client";
+import { hasTokensRemaining, OPTIONAL_FEATURE_MIN_REMAINING, TokenTrackerError } from "@/lib/token-budget";
 
 export const dynamic = "force-dynamic";
 
@@ -30,12 +31,35 @@ function parseMessages(value: unknown): ChatMessage[] | null {
   return messages;
 }
 
+/**
+ * Follow-up questions after the closing assessment are an optional extra: offered only while enough of the day's
+ * tokens remain for lessons. Answers whether they are (or the response that says why it can't tell).
+ */
+async function followUpsAllowed(): Promise<boolean | NextResponse> {
+  try {
+    return await hasTokensRemaining(OPTIONAL_FEATURE_MIN_REMAINING);
+  } catch (err) {
+    console.error("Note chat: couldn't check today's token usage for follow-ups", err);
+    const message = err instanceof TokenTrackerError ? err.message : `Could not check the token budget: ${err instanceof Error ? err.message : String(err)}`;
+    return NextResponse.json({ error: message }, { status: 503 });
+  }
+}
+
+/** Whether follow-up questions are on offer after a quiz right now. */
+export async function GET(request: Request) {
+  const authorized = await authorizeAppUser(request);
+  if (authorized instanceof NextResponse) return authorized;
+  const allowed = await followUpsAllowed();
+  if (allowed instanceof NextResponse) return allowed;
+  return NextResponse.json({ followUps: allowed });
+}
+
 /** Streams the next recall-coach turn of a quiz-chat session about one note, as server-sent events. */
 export async function POST(request: Request) {
   const authorized = await authorizeAppUser(request);
   if (authorized instanceof NextResponse) return authorized;
 
-  let body: { noteContext?: unknown; messages?: unknown };
+  let body: { noteContext?: unknown; messages?: unknown; followUp?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -46,8 +70,16 @@ export async function POST(request: Request) {
   const messages = parseMessages(body.messages ?? []);
   if (!messages) return NextResponse.json({ error: `messages must be at most ${MAX_MESSAGES} user/assistant turns of text` }, { status: 400 });
 
-  const blocked = await tokenBudgetGate();
-  if (blocked) return blocked;
+  // After the closing assessment, a question is answered by a prompt that explains instead of quizzing.
+  const followUp = body.followUp === true;
+  if (followUp) {
+    const allowed = await followUpsAllowed();
+    if (allowed instanceof NextResponse) return allowed;
+    if (!allowed) return NextResponse.json({ error: "Follow-up questions are paused: today's token budget is nearly used up, and the rest is kept for lessons." }, { status: 429 });
+  } else {
+    const blocked = await tokenBudgetGate();
+    if (blocked) return blocked;
+  }
 
   const questionCount = messages.filter((m) => m.role === "assistant").length;
   const encoder = new TextEncoder();
@@ -59,7 +91,7 @@ export async function POST(request: Request) {
       try {
         const stream = await getOpenAI().chat.completions.create({
           model: NOTES_MODEL,
-          messages: [{ role: "system", content: buildSystemPrompt(noteContext, questionCount) }, ...messages],
+          messages: [{ role: "system", content: followUp ? buildFollowUpPrompt(noteContext) : buildSystemPrompt(noteContext, questionCount) }, ...messages],
           stream: true,
           stream_options: { include_usage: true },
         });
