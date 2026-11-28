@@ -200,3 +200,37 @@ describe("exploring time", () => {
     expect(toast).toHaveBeenCalledWith(expect.stringContaining("stats down"));
   });
 });
+
+describe("deleting the chosen category", () => {
+  it("offers it only once a category is chosen, and deletes it after a confirmation that names it", async () => {
+    await render();
+    const deleteButton = () => [...container.querySelectorAll("button")].find((b) => b.textContent === "Delete category");
+    expect(deleteButton()).toBeUndefined();
+    await setValue(container.querySelector("select[aria-label='Category']")!, "DIY");
+    await act(async () => deleteButton()!.click());
+    expect(container.querySelector("[role='alertdialog']")?.textContent).toContain("“DIY”");
+
+    fetchMock.mockImplementation(async (url) => url === "/api/discover/delete-category"
+      ? Response.json({ ok: true })
+      : Response.json({ articles: [art(1, "Dovetails")], categories: ["Home"] }));
+    await act(async () => [...container.querySelectorAll("button")].find((b) => b.textContent === "Delete DIY")!.click());
+    const call = fetchMock.mock.calls.find(([url]) => url === "/api/discover/delete-category")!;
+    expect(JSON.parse(String(call[1].body))).toEqual({ name: "DIY" });
+    expect(toast).toHaveBeenCalledWith("Deleted the category “DIY”. Its articles are still in your library.");
+    expect(window.location.search).toBe("");
+    expect(fetchMock.mock.calls.at(-1)![0]).toBe("/api/discover/feed");
+    expect([...container.querySelectorAll("select[aria-label='Category'] option")].map((o) => o.textContent)).toEqual(["All categories", "Home"]);
+  });
+
+  it("shows a failure in the dialog and keeps the category", async () => {
+    await render();
+    await setValue(container.querySelector("select[aria-label='Category']")!, "DIY");
+    await act(async () => [...container.querySelectorAll("button")].find((b) => b.textContent === "Delete category")!.click());
+    fetchMock.mockImplementation(async (url) => url === "/api/discover/delete-category"
+      ? Response.json({ error: "There is no category called \"DIY\" in your library." }, { status: 404 })
+      : Response.json({ articles: [], categories: ["DIY"] }));
+    await act(async () => [...container.querySelectorAll("button")].find((b) => b.textContent === "Delete DIY")!.click());
+    expect(container.querySelector("[role='alertdialog'] [role='alert']")?.textContent).toContain("no category called");
+    expect(window.location.search).toBe("?category=DIY");
+  });
+});

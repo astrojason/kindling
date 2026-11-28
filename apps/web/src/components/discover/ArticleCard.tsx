@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { DiscoverArticle } from "@random-knowledge/shared/discover";
 import type { CreateNoteInput } from "@random-knowledge/shared/notes";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { NoteForm } from "@/components/notes/NoteForm";
 import { useToast } from "@/components/Toast";
 import { requestJson } from "@/lib/api-client";
@@ -20,7 +21,8 @@ const secondary = "rounded-button border-2 border-border px-3 py-1.5 text-sm fon
  * One suggested article. "Make a note" opens the article in a new tab, records the read date in the articles app,
  * and opens the note form with the title, link and the article's text as "What did it say?" (saved text, or fetched
  * and saved by the server), for the user to write the rest themselves as they read.
- * "Mark as read" records it read and removes it; "Skip" only hides it until the feed reloads.
+ * "Mark as read" records it read and removes it; "Skip" only hides it until the feed reloads; "Delete" removes it from
+ * the articles library for good, after a confirmation.
  */
 export function ArticleCard({ article, uid, getToken, onDone, onOpenArticle }: { article: DiscoverArticle; uid: string; getToken: () => Promise<string>; onDone: (articleId: number) => void; onOpenArticle: () => void }) {
   const router = useRouter();
@@ -29,6 +31,9 @@ export function ArticleCard({ article, uid, getToken, onDone, onOpenArticle }: {
   const [error, setError] = useState<string | null>(null);
   const [readRecorded, setReadRecorded] = useState(false);
   const [text, setText] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const markRead = async () => requestJson("/api/discover/mark-read", await getToken(), { method: "POST", body: JSON.stringify({ articleId: article.id }) });
 
@@ -92,6 +97,20 @@ export function ArticleCard({ article, uid, getToken, onDone, onOpenArticle }: {
     router.push(`/notes/${id}`);
   }
 
+  async function deleteArticle() {
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await requestJson("/api/discover/delete-article", await getToken(), { method: "POST", body: JSON.stringify({ articleId: article.id }) });
+      toast(`Deleted “${article.title}” from your articles.`);
+      onDone(article.id);
+    } catch (err) {
+      console.error("Failed to delete an article", err);
+      setDeleteError(message(err));
+      setDeleting(false);
+    }
+  }
+
   const working = stage === "marking" || stage === "marking-read" || stage === "fetching";
 
   return (
@@ -121,7 +140,20 @@ export function ArticleCard({ article, uid, getToken, onDone, onOpenArticle }: {
             <button type="button" disabled={working} onClick={() => void makeNote()} className={primary}>{stage === "marking-read" ? "Marking it read…" : stage === "fetching" ? "Fetching the article…" : "Make a note"}</button>
             <button type="button" disabled={working} onClick={() => void markAsRead()} className={secondary}>{stage === "marking" ? "Marking read…" : "Mark as read"}</button>
             <button type="button" disabled={working} onClick={() => onDone(article.id)} className={secondary}>Skip</button>
+            <button type="button" disabled={working} onClick={() => { setDeleteError(null); setConfirming(true); }} className={`${secondary} hover:border-rust hover:text-rust`}>Delete</button>
           </div>
+        )}
+        {confirming && (
+          <ConfirmDialog
+            title="Delete this article?"
+            message={`“${article.title}” will be deleted from your articles library (articles.astrojason.com), with its read date, categories and any notes made there. This can't be undone. Notes you made in Kindling stay.`}
+            confirmLabel="Delete article"
+            busy={deleting}
+            busyLabel="Deleting…"
+            error={deleteError}
+            onConfirm={() => void deleteArticle()}
+            onCancel={() => setConfirming(false)}
+          />
         )}
       </div>
     </article>

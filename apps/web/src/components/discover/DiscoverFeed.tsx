@@ -10,6 +10,7 @@ import { fieldClass } from "@/components/form/field";
 import { useUrlParam } from "@/lib/useUrlParam";
 import { Select } from "@/components/form/Select";
 import { ArticleCard } from "./ArticleCard";
+import { DeleteCategoryButton } from "./DeleteCategoryButton";
 import { useExploreTime } from "./useExploreTime";
 
 
@@ -57,6 +58,12 @@ export function DiscoverFeed({ uid, getToken }: { uid: string; getToken: () => P
           <option value="">All categories</option>
           {categories.map((c) => <option key={c} value={c}>{c}</option>)}
         </Select>
+        {category && (
+          <DeleteCategoryButton category={category} getToken={getToken} onDeleted={(name) => {
+            setCategories((all) => all.filter((c) => c !== name));
+            setCategory("");
+          }} />
+        )}
       </form>
 
       {feed.loading && <LoadingView text="Finding articles" />}

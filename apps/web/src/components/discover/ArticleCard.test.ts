@@ -22,6 +22,7 @@ let fetchMock: Mock<(url: string, init: RequestInit) => Promise<Response>>;
 let ingest: Handler;
 let draftRoute: Handler;
 let markRead: Handler;
+let deleteRoute: Handler;
 let onDone: Mock<(articleId: number) => void>;
 let onOpenArticle: Mock<() => void>;
 let container: HTMLElement;
@@ -33,11 +34,13 @@ beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   ingest = vi.fn<(init: RequestInit) => Promise<Response>>(async () => Response.json({ content: TEXT, scraped: true }));
   draftRoute = vi.fn<(init: RequestInit) => Promise<Response>>(async () => Response.json(draft));
+  deleteRoute = vi.fn<(init: RequestInit) => Promise<Response>>(async () => Response.json({ ok: true }));
   markRead = vi.fn<(init: RequestInit) => Promise<Response>>(async () => Response.json({ ok: true }));
   fetchMock = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async (url, init) => {
     if (url === "/api/discover/ingest") return ingest(init);
     if (url === "/api/notes/draft") return draftRoute(init);
     if (url === "/api/discover/mark-read") return markRead(init);
+    if (url === "/api/discover/delete-article") return deleteRoute(init);
     return new Response("{}", { status: 404 });
   });
   vi.stubGlobal("fetch", fetchMock);
@@ -265,4 +268,34 @@ it("reports a failed count update after saving", async () => {
 
   expect(toast).toHaveBeenCalledWith(expect.stringContaining("quota exceeded"));
   expect(push).toHaveBeenCalledWith("/notes/note-1");
+});
+
+it("deletes the article from the articles library only after a confirmation that names it", async () => {
+  await render();
+  await click(button("Delete"));
+  const dialog = container.querySelector("[role='alertdialog']");
+  expect(dialog?.textContent).toContain("Dovetail joints");
+  expect(dialog?.textContent).toMatch(/can.t be undone/);
+  expect(deleteRoute).not.toHaveBeenCalled();
+
+  let resolve!: (res: Response) => void;
+  deleteRoute.mockReturnValueOnce(new Promise((r) => { resolve = r; }));
+  await click(button("Delete article"));
+  expect(button("Deleting…").disabled).toBe(true);
+  expect(body(deleteRoute)).toEqual({ articleId: 5 });
+
+  await act(async () => resolve(Response.json({ ok: true })));
+  expect(onDone).toHaveBeenCalledWith(5);
+  expect(toast).toHaveBeenCalledWith("Deleted “Dovetail joints” from your articles.");
+});
+
+it("keeps the dialog open with the full error when the delete fails, and cancels without deleting", async () => {
+  deleteRoute.mockResolvedValueOnce(Response.json({ error: "Article 5 was not found in your library." }, { status: 404 }));
+  await render();
+  await click(button("Delete"));
+  await click(button("Delete article"));
+  expect(container.querySelector("[role='alertdialog'] [role='alert']")?.textContent).toContain("Article 5 was not found in your library.");
+  expect(onDone).not.toHaveBeenCalled();
+  await click(button("Cancel"));
+  expect(container.querySelector("[role='alertdialog']")).toBeNull();
 });

@@ -16,6 +16,14 @@ export class ArticleNotFoundError extends Error {
   }
 }
 
+/** The owner has no category by this name. */
+export class CategoryNotFoundError extends Error {
+  constructor(name: string) {
+    super(`There is no category called "${name}" in your library.`);
+    this.name = "CategoryNotFoundError";
+  }
+}
+
 let client: Client | null = null;
 function getClient(): Client {
   if (client) return client;
@@ -150,4 +158,30 @@ export async function markArticleRead(articlesAppUid: string, articleId: number)
     sql: `INSERT INTO user_article_read (article_id, created_by_uid, updated_by_uid, flagged_for_deletion, created_timestamp, updated_timestamp) VALUES (?, ?, ?, 0, ?, ?)`,
     args: [articleId, articlesAppUid, articlesAppUid, now, now],
   });
+}
+
+// The tables that refer to article(id), cleared before the article itself. The same list as
+// articles.astrojason.com's own delete (backend/internal/handlers/delete.go `articleDependents`): keep them in step.
+const ARTICLE_DEPENDENTS = ["processing_queue", "user_dashboard", "user_article_read", "user_article_category_article", "article_note", "meal_plan_entry"];
+
+/** Deletes one of the owner's articles for good, with its read date, categories, notes and queue entries, in one transaction. */
+export async function deleteArticle(articlesAppUid: string, articleId: number): Promise<void> {
+  const owned = await getClient().execute({ sql: "SELECT COUNT(*) as count FROM article WHERE id = ? AND created_by_uid = ?", args: [articleId, articlesAppUid] });
+  if (Number(owned.rows[0]?.count ?? 0) === 0) throw new ArticleNotFoundError(articleId);
+  await getClient().batch([
+    ...ARTICLE_DEPENDENTS.map((table) => ({ sql: `DELETE FROM ${table} WHERE article_id = ?`, args: [articleId] })),
+    { sql: "DELETE FROM article WHERE id = ? AND created_by_uid = ?", args: [articleId, articlesAppUid] },
+  ], "write");
+}
+
+/** Deletes one of the owner's categories and takes it off every article; the articles themselves stay. */
+export async function deleteCategory(articlesAppUid: string, name: string): Promise<void> {
+  const found = await getClient().execute({ sql: "SELECT id FROM user_article_category WHERE name = ? AND created_by_uid = ?", args: [name, articlesAppUid] });
+  const row = found.rows[0];
+  if (!row) throw new CategoryNotFoundError(name);
+  const id = Number(row.id);
+  await getClient().batch([
+    { sql: "DELETE FROM user_article_category_article WHERE user_article_category_id = ? AND created_by_uid = ?", args: [id, articlesAppUid] },
+    { sql: "DELETE FROM user_article_category WHERE id = ? AND created_by_uid = ?", args: [id, articlesAppUid] },
+  ], "write");
 }
