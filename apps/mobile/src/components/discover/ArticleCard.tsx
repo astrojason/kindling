@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Linking, StyleSheet, Text, View } from "react-native";
+import { Alert, Linking, StyleSheet, Text, View } from "react-native";
 import type { DiscoverArticle } from "@random-knowledge/shared/discover";
 import type { CreateNoteInput } from "@random-knowledge/shared/notes";
 import { requestJson } from "../../lib/api";
@@ -8,8 +8,9 @@ import { radius, useTheme } from "../../lib/theme";
 import { ErrorBox } from "../ErrorBox";
 import { NoteForm } from "../notes/NoteForm";
 import { Button } from "../ui";
+import { ArticleCategories } from "./ArticleCategories";
 
-type Stage = "idle" | "marking" | "marking-read" | "fetching" | "writing";
+type Stage = "idle" | "deleting" | "marking" | "marking-read" | "fetching" | "writing";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -17,15 +18,17 @@ const message = (err: unknown) => (err instanceof Error ? err.message : String(e
  * One suggested article. "Make a note" records the read date in the articles app, opens the article in the browser,
  * and opens the note form with the title, link and the article's text as "What did it say?" (saved text, or fetched
  * and saved by the server), for the user to write the rest themselves as they read.
- * "Mark as read" records it read and removes it; "Skip" only hides it until the feed reloads.
+ * "Mark as read" records it read and removes it; "Skip" only hides it until the feed reloads; "Delete" removes it from
+ * the articles library itself, after a confirmation. Each category can be taken off this article on its own.
  * Mirrors the web's ArticleCard, which has the tests.
  */
-export function ArticleCard({ article, uid, getToken, onDone, onSaved, onOpenArticle }: { article: DiscoverArticle; uid: string; getToken: () => Promise<string>; onDone: (articleId: number) => void; onSaved: (noteId: string, notice: string) => void; onOpenArticle: () => void }) {
+export function ArticleCard({ article, uid, getToken, onDone, onSaved, onOpenArticle, onDeleted, onCategoryRemoved }: { article: DiscoverArticle; uid: string; getToken: () => Promise<string>; onDone: (articleId: number) => void; onSaved: (noteId: string, notice: string) => void; onOpenArticle: () => void; onDeleted: (articleId: number, notice: string) => void; onCategoryRemoved: (articleId: number, category: string, notice: string) => void }) {
   const theme = useTheme();
   const [stage, setStage] = useState<Stage>("idle");
   const [error, setError] = useState<string | null>(null);
   const [readRecorded, setReadRecorded] = useState(false);
   const [text, setText] = useState<string | null>(null);
+  const [categories, setCategories] = useState(article.categories);
 
   const isWebLink = /^https?:\/\//i.test(article.url);
   const openArticle = () => {
@@ -46,6 +49,26 @@ export function ArticleCard({ article, uid, getToken, onDone, onSaved, onOpenArt
       setError(message(err));
       setStage("idle");
     }
+  }
+
+  async function deleteArticle() {
+    setStage("deleting");
+    setError(null);
+    try {
+      await requestJson("/api/discover/delete-article", await getToken(), { method: "POST", body: JSON.stringify({ articleId: article.id }) });
+      onDeleted(article.id, `Deleted “${article.title}” from your articles library.`);
+    } catch (err) {
+      console.error("Failed to delete an article", err);
+      setError(`Could not delete the article: ${message(err)}`);
+      setStage("idle");
+    }
+  }
+
+  function confirmDelete() {
+    Alert.alert("Delete this article?", `“${article.title}” will be permanently deleted from your articles library (articles.astrojason.com), with its read history, categories and notes there. This cannot be undone.`, [
+      { text: "Cancel", style: "cancel" },
+      { text: "Delete article", style: "destructive", onPress: () => void deleteArticle() },
+    ]);
   }
 
   async function makeNote() {
@@ -98,14 +121,18 @@ export function ArticleCard({ article, uid, getToken, onDone, onSaved, onOpenArt
     onSaved(id, warnings.length > 0 ? warnings.join(" ") : "Note saved.");
   }
 
-  const working = stage === "marking" || stage === "marking-read" || stage === "fetching";
+  const working = stage === "deleting" || stage === "marking" || stage === "marking-read" || stage === "fetching";
 
   return (
     <View style={[styles.card, { borderColor: theme.border }]}>
       <Text style={{ color: theme.fgStrong, fontSize: 15, fontWeight: "800", textDecorationLine: "underline" }} onPress={() => isWebLink && openArticle().catch((err) => { console.error("Could not open the article", err); setError(`Could not open the article: ${message(err)}`); })}>
         {article.title}
       </Text>
-      <Text style={{ color: theme.fgMuted, fontSize: 12, marginTop: 2 }}>{article.readingTime > 0 ? `${article.readingTime} min · ` : ""}{article.categories.join(", ")}</Text>
+      {article.readingTime > 0 && <Text style={{ color: theme.fgMuted, fontSize: 12, marginTop: 2 }}>{article.readingTime} min</Text>}
+      <ArticleCategories articleId={article.id} title={article.title} categories={categories} getToken={getToken} onRemoved={(category, notice) => {
+        setCategories((prev) => prev.filter((c) => c !== category));
+        onCategoryRemoved(article.id, category, notice);
+      }} />
       {article.summary ? <Text style={{ color: theme.fg, fontSize: 14, marginTop: 8 }}>{article.summary}</Text> : null}
       {article.keywords.length > 0 && (
         <View style={styles.chips}>
@@ -124,6 +151,7 @@ export function ArticleCard({ article, uid, getToken, onDone, onSaved, onOpenArt
           <Button title={stage === "marking-read" ? "Marking it read…" : stage === "fetching" ? "Fetching the article…" : "Make a note"} onPress={() => void makeNote()} disabled={working} />
           <Button title={stage === "marking" ? "Marking read…" : "Mark as read"} variant="secondary" onPress={() => void markAsRead()} disabled={working} />
           <Button title="Skip" variant="secondary" onPress={() => onDone(article.id)} disabled={working} />
+          <Button title={stage === "deleting" ? "Deleting…" : "Delete"} variant="secondary" onPress={confirmDelete} disabled={working} />
         </View>
       )}
     </View>

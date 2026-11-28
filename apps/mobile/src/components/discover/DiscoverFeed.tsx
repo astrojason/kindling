@@ -19,6 +19,7 @@ export function DiscoverFeed({ uid, getToken, onBack, onSaved }: { uid: string; 
   const [category, setCategory] = useState("");
   const [categories, setCategories] = useState<string[]>([]);
   const [removed, setRemoved] = useState<Set<number>>(new Set());
+  const [notice, setNotice] = useState<string | null>(null);
   const articleOpened = useExploreTime(uid);
   const [result, setResult] = useState<{ key: string; feed?: Feed; error?: string } | null>(null);
 
@@ -48,6 +49,7 @@ export function DiscoverFeed({ uid, getToken, onBack, onSaved }: { uid: string; 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
+  const hide = (id: number) => setRemoved((prev) => new Set(prev).add(id));
   const current = result?.key === key ? result : null;
   const articles = (current?.feed?.articles ?? []).filter((a) => !removed.has(a.id));
   const chip = (active: boolean) => [styles.chip, { backgroundColor: active ? theme.accent : "transparent", borderColor: active ? theme.accent : theme.border }];
@@ -83,8 +85,15 @@ export function DiscoverFeed({ uid, getToken, onBack, onSaved }: { uid: string; 
       {!current && <LoadingView text="Finding articles" />}
       {current?.error && <ErrorBox message={current.error} />}
       {current?.feed && articles.length === 0 && <Text style={{ color: theme.fgMuted, textAlign: "center", paddingVertical: 24 }}>No unread articles match your keywords right now.</Text>}
+      {notice && <Text accessibilityRole="alert" style={[styles.notice, { color: theme.fg, backgroundColor: theme.accentSoft }]}>{notice}</Text>}
       {articles.map((article) => (
-        <ArticleCard key={article.id} article={article} uid={uid} getToken={getToken} onOpenArticle={articleOpened} onDone={(id) => setRemoved((prev) => new Set(prev).add(id))} onSaved={onSaved} />
+        <ArticleCard key={article.id} article={article} uid={uid} getToken={getToken} onOpenArticle={articleOpened} onDone={hide} onSaved={onSaved}
+          onDeleted={(id, text) => { hide(id); setNotice(text); }}
+          onCategoryRemoved={(id, removedCategory, text) => {
+            // Off the category being shown, the article no longer belongs in this list.
+            if (removedCategory === category) hide(id);
+            setNotice(text);
+          }} />
       ))}
     </View>
   );
@@ -94,4 +103,5 @@ const styles = StyleSheet.create({
   search: { borderWidth: 1, borderRadius: radius.sm, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, marginBottom: 10 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 14 },
   chip: { borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 5 },
+  notice: { borderRadius: radius.sm, padding: 10, fontSize: 13, marginBottom: 12, overflow: "hidden" },
 });
