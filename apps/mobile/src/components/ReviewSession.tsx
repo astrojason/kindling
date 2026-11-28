@@ -1,3 +1,4 @@
+import { plainMath } from "@random-knowledge/shared/math";
 import { useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { CATEGORIES } from "@random-knowledge/shared/categories";
@@ -61,13 +62,13 @@ export function ReviewSession({ uid, today, cards }: { uid: string; today: strin
   return (
     <View>
       <Text style={{ color: theme.fgMuted, fontSize: 12, fontWeight: "700", marginBottom: 4 }}>Card {index + 1} of {cards.length} · {CATEGORIES[card.category]}</Text>
-      <Text style={{ color: theme.fgStrong, fontSize: 20, fontWeight: "800", marginBottom: 16 }}>{card.question}</Text>
+      <Text style={{ color: theme.fgStrong, fontSize: 20, fontWeight: "800", marginBottom: 16 }}>{plainMath(card.question)}</Text>
       {!revealed ? (
         <Button title="Show answer" onPress={() => setRevealed(true)} />
       ) : (
         <>
-          <Text style={[styles.answer, { backgroundColor: theme.correct, borderColor: theme.success, color: theme.fgStrong }]}>{card.options[card.correctIndex]}</Text>
-          <Text style={{ color: theme.fgMuted, fontSize: 14, fontStyle: "italic", lineHeight: 20, marginBottom: 16 }}>{card.explanation}</Text>
+          <Text style={[styles.answer, { backgroundColor: theme.correct, borderColor: theme.success, color: theme.fgStrong }]}>{plainMath(card.options[card.correctIndex])}</Text>
+          <Text style={{ color: theme.fgMuted, fontSize: 14, fontStyle: "italic", lineHeight: 20, marginBottom: 16 }}>{plainMath(card.explanation)}</Text>
           <Text style={{ color: theme.fgMuted, fontSize: 12, fontWeight: "700", marginBottom: 8 }}>How well did you know it?</Text>
           <View style={styles.ratings}>
             {RATINGS.map(({ rating, label }) => (

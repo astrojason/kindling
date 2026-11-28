@@ -125,6 +125,18 @@ describe("source-backed lesson generation", () => {
     await expect(f.generate()).rejects.toThrow(/source/i);
   });
 
+  it("rejects LaTeX written outside its delimiters anywhere in the lesson, so it never shows as raw backslashes", async () => {
+    const f = fixture();
+    f.draft.quiz[1].options[2] = String.raw`U, V, \Sigma`;
+    await expect(f.generate()).rejects.toThrow(/math/i);
+  });
+
+  it("asks for delimited math in the quiz, warm-up, diagram and games, not just the body", async () => {
+    const f = fixture();
+    await f.generate();
+    expect(f.chat.mock.calls[0][0].messages[0].content).toMatch(/math anywhere in the lesson/i);
+  });
+
   it("rejects malformed quizzes", async () => {
     const f = fixture();
     f.draft.quiz[0].correctIndex = 4;

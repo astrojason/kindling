@@ -15,6 +15,11 @@ export function splitMath(text: string): MathSegment[] {
   return segments;
 }
 
+/** Whether `text` has a LaTeX command (like `\\Sigma`) outside the `\\( \\)` / `\\[ \\]` delimiters, where nothing would render it. */
+export function hasBareLatex(text: string): boolean {
+  return /\\[A-Za-z]+/.test(text.replace(MATH_SPAN, ""));
+}
+
 const GREEK: Record<string, string> = {
   alpha: "α", beta: "β", gamma: "γ", delta: "δ", epsilon: "ε", theta: "θ", lambda: "λ", mu: "μ", pi: "π", rho: "ρ", sigma: "σ", tau: "τ", phi: "φ", omega: "ω",
   Gamma: "Γ", Delta: "Δ", Theta: "Θ", Lambda: "Λ", Pi: "Π", Phi: "Φ", Omega: "Ω",

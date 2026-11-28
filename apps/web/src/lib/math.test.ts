@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { plainMath, splitMath } from "./math";
+import { hasBareLatex, plainMath, splitMath } from "./math";
 
 describe("splitMath", () => {
   it("separates inline and display math from the surrounding text", () => {
@@ -26,5 +26,17 @@ describe("plainMath", () => {
 
   it("turns sigma and Greek letters into their symbols", () => {
     expect(plainMath(String.raw`\(\Sigma\) and \(\sum x_i\) with \(\mu\), \(\sigma\)`)).toBe("Σ and Σ x_i with μ, σ");
+  });
+});
+
+describe("hasBareLatex", () => {
+  it("finds a LaTeX command written outside the \\( \\) delimiters", () => {
+    expect(hasBareLatex(String.raw`U, \Sigma, and V`)).toBe(true);
+  });
+
+  it("accepts math inside delimiters and text with no LaTeX", () => {
+    expect(hasBareLatex(String.raw`U, \(\Sigma\), and V`)).toBe(false);
+    expect(hasBareLatex(String.raw`Display \[\frac{1}{2}\] math`)).toBe(false);
+    expect(hasBareLatex("Plain text.")).toBe(false);
   });
 });

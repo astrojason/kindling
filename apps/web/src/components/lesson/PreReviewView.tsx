@@ -1,3 +1,4 @@
+import { MathText } from "@/components/lesson/MathText";
 import type { Lesson } from "@/lib/types";
 
 export function PreReviewView({
@@ -23,7 +24,7 @@ export function PreReviewView({
       <div className="mb-1.5 text-xs text-fg-muted">
         Question {preReview.qIndex + 1} of {questions.length}
       </div>
-      <p className="mb-3.5 font-heading text-[17px] font-semibold text-fg-strong">{q.question}</p>
+      <p className="mb-3.5 font-heading text-[17px] font-semibold text-fg-strong"><MathText text={q.question} /></p>
       <div className="mb-1">
         {q.options.map((option, i) => (
           <button
@@ -32,7 +33,7 @@ export function PreReviewView({
             onClick={onAnswer}
             className="mb-2 block w-full cursor-pointer rounded-button border border-border bg-surface-raised px-3.5 py-3 text-left text-[14.5px] transition-colors hover:border-rust"
           >
-            {option}
+            <MathText text={option} />
           </button>
         ))}
       </div>

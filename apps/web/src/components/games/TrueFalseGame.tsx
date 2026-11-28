@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { MathText } from "@/components/lesson/MathText";
 import type { TrueFalseStatement } from "@/lib/types";
 
 /** Judge each statement true or false; the answer shows right away and wrong answers count as misses. */
@@ -29,7 +30,7 @@ export function TrueFalseGame({ statements, onFinish }: { statements: TrueFalseS
   return (
     <div>
       <p className="mb-1 text-xs font-bold text-fg-muted">Statement {index + 1} of {statements.length}</p>
-      <p className="mb-4 text-lg font-extrabold text-fg-strong">{current.statement}</p>
+      <p className="mb-4 text-lg font-extrabold text-fg-strong"><MathText text={current.statement} /></p>
       <div className="flex gap-3">
         {[true, false].map((value) => (
           <button key={String(value)} type="button" disabled={answered} onClick={() => choose(value)}

@@ -1,3 +1,4 @@
+import { plainMath } from "@random-knowledge/shared/math";
 import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { shuffleSeeded } from "@random-knowledge/shared/games";
@@ -43,7 +44,7 @@ export function PairsGame({ pairs, seed, onFinish }: { pairs: MatchPair[]; seed:
             const done = matched.includes(p.term);
             return (
               <Pressable key={p.term} disabled={done} onPress={() => { setTerm(p.term); setWrong(null); }} style={box(done ? "done" : term === p.term ? "selected" : "idle")}>
-                <Text style={{ color: theme.fgStrong, fontSize: 14, fontWeight: "700" }}>{p.term}</Text>
+                <Text style={{ color: theme.fgStrong, fontSize: 14, fontWeight: "700" }}>{plainMath(p.term)}</Text>
               </Pressable>
             );
           })}
@@ -53,7 +54,7 @@ export function PairsGame({ pairs, seed, onFinish }: { pairs: MatchPair[]; seed:
             const done = matched.includes(pairs.find((p) => p.meaning === m)!.term);
             return (
               <Pressable key={m} disabled={done || !term} onPress={() => pickMeaning(m)} style={box(done ? "done" : wrong === m ? "wrong" : "idle")}>
-                <Text style={{ color: theme.fg, fontSize: 14 }}>{m}</Text>
+                <Text style={{ color: theme.fg, fontSize: 14 }}>{plainMath(m)}</Text>
               </Pressable>
             );
           })}

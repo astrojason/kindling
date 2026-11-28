@@ -1,3 +1,4 @@
+import { plainMath } from "@random-knowledge/shared/math";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import type { TrueFalseStatement } from "@random-knowledge/shared/types";
@@ -31,7 +32,7 @@ export function TrueFalseGame({ statements, onFinish }: { statements: TrueFalseS
   return (
     <View>
       <Text style={{ color: theme.fgMuted, fontSize: 12, fontWeight: "700", marginBottom: 4 }}>Statement {index + 1} of {statements.length}</Text>
-      <Text style={{ color: theme.fgStrong, fontSize: 18, fontWeight: "800", marginBottom: 14 }}>{current.statement}</Text>
+      <Text style={{ color: theme.fgStrong, fontSize: 18, fontWeight: "800", marginBottom: 14 }}>{plainMath(current.statement)}</Text>
       <View style={styles.row}>
         {[true, false].map((value) => (
           <View key={String(value)} style={styles.flex}>

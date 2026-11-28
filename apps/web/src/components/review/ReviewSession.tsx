@@ -2,6 +2,7 @@
 
 import { nowMs } from "@/lib/clock";
 import { useRef, useState } from "react";
+import { MathText } from "@/components/lesson/MathText";
 import { CATEGORIES } from "@/lib/categories";
 import { addStats, saveReviewCard } from "@/lib/firestore";
 import { rateCard } from "@/lib/srs";
@@ -59,13 +60,13 @@ export function ReviewSession({ uid, today, cards, onFinished }: { uid: string; 
   return (
     <div>
       <p className="mb-1 text-xs font-bold text-fg-muted">Card {index + 1} of {cards.length} · {CATEGORIES[card.category]}</p>
-      <p className="mb-4 text-xl font-extrabold text-fg-strong">{card.question}</p>
+      <p className="mb-4 text-xl font-extrabold text-fg-strong"><MathText text={card.question} /></p>
       {!revealed ? (
         <button type="button" onClick={() => setRevealed(true)} className="w-full rounded-button bg-accent py-3.5 text-base font-extrabold text-accent-fg">Show answer</button>
       ) : (
         <>
-          <p className="mb-2 rounded-button border-2 border-success bg-correct px-3.5 py-3 text-[15px] font-bold text-fg-strong">{card.options[card.correctIndex]}</p>
-          <p className="mb-4 text-sm italic leading-relaxed text-fg-muted">{card.explanation}</p>
+          <p className="mb-2 rounded-button border-2 border-success bg-correct px-3.5 py-3 text-[15px] font-bold text-fg-strong"><MathText text={card.options[card.correctIndex]} /></p>
+          <p className="mb-4 text-sm italic leading-relaxed text-fg-muted"><MathText text={card.explanation} /></p>
           <p className="mb-2 text-xs font-bold text-fg-muted">How well did you know it?</p>
           <div className="grid grid-cols-4 gap-2">
             {RATINGS.map(({ rating, label, style }) => (

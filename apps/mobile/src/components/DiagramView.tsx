@@ -1,3 +1,4 @@
+import { plainMath } from "@random-knowledge/shared/math";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { LessonDiagram } from "@random-knowledge/shared/types";
@@ -21,10 +22,10 @@ export function DiagramView({ diagram }: { diagram: LessonDiagram }) {
               onPress={() => setOpen(open === i ? null : i)}
               style={[styles.tag, { backgroundColor: theme.blueprintTag }]}
             >
-              <Text style={{ color: theme.blueprintFg, fontSize: 14, fontWeight: "800" }}>{label.term}</Text>
+              <Text style={{ color: theme.blueprintFg, fontSize: 14, fontWeight: "800" }}>{plainMath(label.term)}</Text>
             </Pressable>
             {open === i && (
-              <Text style={[styles.note, { backgroundColor: theme.blueprintLine, color: theme.blueprintFg }]}>{label.note}</Text>
+              <Text style={[styles.note, { backgroundColor: theme.blueprintLine, color: theme.blueprintFg }]}>{plainMath(label.note)}</Text>
             )}
           </View>
         ))}
@@ -32,7 +33,7 @@ export function DiagramView({ diagram }: { diagram: LessonDiagram }) {
       <View style={[styles.principles, { borderColor: theme.blueprintMuted }]}>
         <Text style={{ color: theme.blueprintFg, fontSize: 12, fontWeight: "800", letterSpacing: 1, marginBottom: 8 }}>KEY PRINCIPLES</Text>
         {diagram.principles.map((principle) => (
-          <Text key={principle} style={{ color: theme.blueprintFg, fontSize: 14, lineHeight: 20, marginBottom: 3 }}>• {principle}</Text>
+          <Text key={principle} style={{ color: theme.blueprintFg, fontSize: 14, lineHeight: 20, marginBottom: 3 }}>• {plainMath(principle)}</Text>
         ))}
       </View>
     </View>

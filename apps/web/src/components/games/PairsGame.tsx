@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { MathText } from "@/components/lesson/MathText";
 import { shuffleSeeded } from "@/lib/games";
 import type { MatchPair } from "@/lib/types";
 
@@ -36,7 +37,7 @@ export function PairsGame({ pairs, seed, onFinish }: { pairs: MatchPair[]; seed:
           {pairs.map((p) => (
             <button key={p.term} type="button" disabled={matched.includes(p.term)} onClick={() => { setTerm(p.term); setWrong(null); }}
               className={`${base} ${matched.includes(p.term) ? "border-success bg-correct text-fg" : term === p.term ? "border-accent bg-accent-soft text-accent" : "border-border bg-surface-raised text-fg-strong"}`}>
-              {p.term}
+              <MathText text={p.term} />
             </button>
           ))}
         </div>
@@ -46,7 +47,7 @@ export function PairsGame({ pairs, seed, onFinish }: { pairs: MatchPair[]; seed:
             return (
               <button key={m} type="button" disabled={done || !term} onClick={() => pickMeaning(m)}
                 className={`${base} ${done ? "border-success bg-correct text-fg" : wrong === m ? "border-rust bg-incorrect text-fg" : "border-border bg-surface-raised text-fg"}`}>
-                {m}
+                <MathText text={m} />
               </button>
             );
           })}

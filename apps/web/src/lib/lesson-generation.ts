@@ -1,6 +1,7 @@
 import type OpenAI from "openai";
 import type { Response } from "openai/resources/responses/responses";
 import { CATEGORIES, CATEGORY_GUIDANCE, type CategoryKey } from "./categories";
+import { hasBareLatex } from "./math";
 import { distinctPublishers } from "./publisher";
 import type { GeneratedLesson, LessonDiagram, LessonGames, LessonSource, QuizQuestion } from "./types";
 
@@ -142,6 +143,13 @@ const DRAFT_SCHEMA = strictObject({
   }),
 });
 
+/** Every string inside `value`, however deeply nested. */
+function strings(value: unknown): string[] {
+  if (typeof value === "string") return [value];
+  if (Array.isArray(value)) return value.flatMap(strings);
+  return isObject(value) ? Object.values(value).flatMap(strings) : [];
+}
+
 function parseLessonContent(value: unknown) {
   if (!isObject(value) || !isText(value.title) || value.title.length >= 60 ||
       !isTextArray(value.body, 3) || !isText(value.wikiQuery) || !isText(value.youtubeQuery)) {
@@ -168,6 +176,9 @@ function parseLesson(input: unknown, sources: LessonSource[]): GeneratedLesson {
   const preQuiz = parsePreQuiz(value.preQuiz);
   const diagram = parseDiagram(value.diagram);
   const games = parseGames(value.games);
+  if (strings([value.title, value.body, value.quiz, preQuiz, diagram, games]).some(hasBareLatex)) {
+    throw new Error("The lesson wrote math outside its \\( \\) delimiters, where it would show as raw LaTeX. Please try again.");
+  }
   return {
     title: value.title, body: value.body, wikiQuery: value.wikiQuery, youtubeQuery: value.youtubeQuery,
     quiz: value.quiz, ...(preQuiz && { preQuiz }), ...(diagram && { diagram }), ...(games && { games }), sources,
@@ -251,7 +262,7 @@ Write one short curiosity lesson using ONLY the supplied research evidence. Stay
 Write exactly 3 short paragraphs, roughly 220-320 words total, with no headers. Explain how or why, give a concrete example, and include a meaningful limitation or misconception. Define unfamiliar terms. For practical skills include setup, ordered actions, and an observable success check.
 Provide exactly 3 comprehension questions about this lesson, each with 4 distinct options, one correct answer, and a one-sentence explanation. Distractors are incorrect answer choices, not claims to endorse. The correct answers and explanations must be supported by the lesson and evidence.
 Also provide exactly 2 simpler "preQuiz" questions that a reader can sensibly guess BEFORE reading: about the topic's central idea or a common intuition about it, each with exactly 3 distinct options (a, b, c; correctIndex 0, 1 or 2 in that order), one correct answer, and a one-sentence explanation. They must not require knowing the lesson text, and their answers must also be supported by the lesson and evidence.
-For each paragraph provide a nonempty list of the one-based source IDs supporting its claims. Use only IDs in the supplied evidence and use at least two sources from different publishers across the lesson. Do not insert URLs, Markdown, or citation markers into the body. Write any math as LaTeX inside \\( and \\) delimiters, doubling every backslash so the JSON stays valid (for example "\\\\(\\\\frac{364}{365}\\\\approx 0.997\\\\)"), and keep it to simple expressions; the app displays the references separately.
+For each paragraph provide a nonempty list of the one-based source IDs supporting its claims. Use only IDs in the supplied evidence and use at least two sources from different publishers across the lesson. Do not insert URLs, Markdown, or citation markers into the body. Write math anywhere in the lesson (body, quiz and preQuiz questions, options and explanations, diagram and games) as LaTeX inside \\( and \\) delimiters, never a bare command like \\\\Sigma, doubling every backslash so the JSON stays valid (for example "\\\\(\\\\frac{364}{365}\\\\approx 0.997\\\\)"), and keep it to simple expressions; the app displays the references separately.
 Also provide a "diagram": a labeled concept map of the lesson's central idea, with a short caps-friendly "title" and one-line "subtitle", exactly 4 "labels" (each a 1-4 word "term" naming a key part or step, plus a one-sentence "note" explaining it), and 3 short "principles" the lesson supports.
 Also provide "games" built only from the lesson and evidence: "pairs" (exactly 4 terms from the lesson, each with a short meaning), "order" (a "prompt" and exactly 4 distinct "items" listed in their correct order, for a process or sequence the lesson explains; use clear, short items) and "trueFalse" (exactly 4 short statements, two true and two false, each clearly true or false according to the lesson). If a game cannot be made faithfully from the lesson, omit just that game.
 Also provide two plain search phrases of 3-6 words, one for Wikipedia and one for YouTube, not invented links or article titles.
