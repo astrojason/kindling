@@ -6,6 +6,7 @@ import type { DiscoverArticle } from "@random-knowledge/shared/discover";
 import type { CreateNoteInput } from "@random-knowledge/shared/notes";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { NoteForm } from "@/components/notes/NoteForm";
+import { ArticleCategories } from "./ArticleCategories";
 import { useToast } from "@/components/Toast";
 import { requestJson } from "@/lib/api-client";
 import { createNote, incrementNotesStats } from "@/lib/notes-firestore";
@@ -22,15 +23,16 @@ const secondary = "rounded-button border-2 border-border px-3 py-1.5 text-sm fon
  * and opens the note form with the title, link and the article's text as "What did it say?" (saved text, or fetched
  * and saved by the server), for the user to write the rest themselves as they read.
  * "Mark as read" records it read and removes it; "Skip" only hides it until the feed reloads; "Delete" removes it from
- * the articles library for good, after a confirmation.
+ * the articles library for good, after a confirmation. Each category chip can be taken off the article.
  */
-export function ArticleCard({ article, uid, getToken, onDone, onOpenArticle }: { article: DiscoverArticle; uid: string; getToken: () => Promise<string>; onDone: (articleId: number) => void; onOpenArticle: () => void }) {
+export function ArticleCard({ article, uid, getToken, onDone, onOpenArticle, onCategoryRemoved }: { article: DiscoverArticle; uid: string; getToken: () => Promise<string>; onDone: (articleId: number) => void; onOpenArticle: () => void; onCategoryRemoved: (articleId: number, category: string) => void }) {
   const router = useRouter();
   const toast = useToast();
   const [stage, setStage] = useState<Stage>("idle");
   const [error, setError] = useState<string | null>(null);
   const [readRecorded, setReadRecorded] = useState(false);
   const [text, setText] = useState<string | null>(null);
+  const [categories, setCategories] = useState(article.categories);
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -118,7 +120,13 @@ export function ArticleCard({ article, uid, getToken, onDone, onOpenArticle }: {
     // screens the card shares its rows with the one beside it and their parts line up.
     <article className="rounded-sm border border-border p-3.5 lg:row-span-5 lg:grid lg:grid-rows-subgrid lg:gap-y-0">
       <a href={article.url} target="_blank" rel="noopener noreferrer" onClick={onOpenArticle} className="text-sm font-bold text-fg-strong underline-offset-2 hover:underline lg:justify-self-start">{article.title}</a>
-      <p className="mt-0.5 text-xs text-fg-muted">{article.readingTime > 0 ? `${article.readingTime} min · ` : ""}{article.categories.join(", ")}</p>
+      <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-fg-muted">
+        {article.readingTime > 0 && <span>{article.readingTime} min</span>}
+        <ArticleCategories articleId={article.id} title={article.title} categories={categories} getToken={getToken} onRemoved={(category) => {
+          setCategories((all) => all.filter((c) => c !== category));
+          onCategoryRemoved(article.id, category);
+        }} />
+      </p>
       <div>{article.summary && <p className="mt-2 text-sm text-fg">{article.summary}</p>}</div>
       <div>
         {article.keywords.length > 0 && (

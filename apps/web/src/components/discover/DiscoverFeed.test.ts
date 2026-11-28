@@ -19,13 +19,14 @@ vi.mock("@/lib/firestore", () => ({ addStats: vi.fn() }));
 
 vi.mock("next/link", () => ({ default: ({ href, children, className }: { href: string; children: unknown; className?: string }) => createElement("a", { href, className }, children as never) }));
 vi.mock("./ArticleCard", () => ({
-  ArticleCard: ({ article, onDone, onOpenArticle }: { article: DiscoverArticle; onDone: (id: number) => void; onOpenArticle: () => void }) =>
+  ArticleCard: ({ article, onDone, onOpenArticle, onCategoryRemoved }: { article: DiscoverArticle; onDone: (id: number) => void; onOpenArticle: () => void; onCategoryRemoved: (id: number, category: string) => void }) =>
     createElement(
       "div",
       { "data-article": article.id },
       article.title,
       createElement("button", { type: "button", onClick: () => onDone(article.id) }, `done ${article.id}`),
       createElement("button", { type: "button", onClick: onOpenArticle }, `open ${article.id}`),
+      createElement("button", { type: "button", onClick: () => onCategoryRemoved(article.id, "DIY") }, `uncategorize ${article.id}`),
     ),
 }));
 
@@ -201,36 +202,15 @@ describe("exploring time", () => {
   });
 });
 
-describe("deleting the chosen category", () => {
-  it("offers it only once a category is chosen, and deletes it after a confirmation that names it", async () => {
-    await render();
-    const deleteButton = () => [...container.querySelectorAll("button")].find((b) => b.textContent === "Delete category");
-    expect(deleteButton()).toBeUndefined();
-    await setValue(container.querySelector("select[aria-label='Category']")!, "DIY");
-    await act(async () => deleteButton()!.click());
-    expect(container.querySelector("[role='alertdialog']")?.textContent).toContain("“DIY”");
+it("drops an article from a category's list once that category is taken off it", async () => {
+  await render();
+  await setValue(container.querySelector("select[aria-label='Category']")!, "DIY");
+  await act(async () => [...container.querySelectorAll("button")].find((b) => b.textContent === "uncategorize 1")!.click());
+  expect(titles()).toEqual(["Mortise"]);
+});
 
-    fetchMock.mockImplementation(async (url) => url === "/api/discover/delete-category"
-      ? Response.json({ ok: true })
-      : Response.json({ articles: [art(1, "Dovetails")], categories: ["Home"] }));
-    await act(async () => [...container.querySelectorAll("button")].find((b) => b.textContent === "Delete DIY")!.click());
-    const call = fetchMock.mock.calls.find(([url]) => url === "/api/discover/delete-category")!;
-    expect(JSON.parse(String(call[1].body))).toEqual({ name: "DIY" });
-    expect(toast).toHaveBeenCalledWith("Deleted the category “DIY”. Its articles are still in your library.");
-    expect(window.location.search).toBe("");
-    expect(fetchMock.mock.calls.at(-1)![0]).toBe("/api/discover/feed");
-    expect([...container.querySelectorAll("select[aria-label='Category'] option")].map((o) => o.textContent)).toEqual(["All categories", "Home"]);
-  });
-
-  it("shows a failure in the dialog and keeps the category", async () => {
-    await render();
-    await setValue(container.querySelector("select[aria-label='Category']")!, "DIY");
-    await act(async () => [...container.querySelectorAll("button")].find((b) => b.textContent === "Delete category")!.click());
-    fetchMock.mockImplementation(async (url) => url === "/api/discover/delete-category"
-      ? Response.json({ error: "There is no category called \"DIY\" in your library." }, { status: 404 })
-      : Response.json({ articles: [], categories: ["DIY"] }));
-    await act(async () => [...container.querySelectorAll("button")].find((b) => b.textContent === "Delete DIY")!.click());
-    expect(container.querySelector("[role='alertdialog'] [role='alert']")?.textContent).toContain("no category called");
-    expect(window.location.search).toBe("?category=DIY");
-  });
+it("keeps the article when the category taken off it is not the one being shown", async () => {
+  await render();
+  await act(async () => [...container.querySelectorAll("button")].find((b) => b.textContent === "uncategorize 1")!.click());
+  expect(titles()).toEqual(["Dovetails", "Mortise"]);
 });

@@ -10,7 +10,6 @@ import { fieldClass } from "@/components/form/field";
 import { useUrlParam } from "@/lib/useUrlParam";
 import { Select } from "@/components/form/Select";
 import { ArticleCard } from "./ArticleCard";
-import { DeleteCategoryButton } from "./DeleteCategoryButton";
 import { useExploreTime } from "./useExploreTime";
 
 
@@ -58,12 +57,6 @@ export function DiscoverFeed({ uid, getToken }: { uid: string; getToken: () => P
           <option value="">All categories</option>
           {categories.map((c) => <option key={c} value={c}>{c}</option>)}
         </Select>
-        {category && (
-          <DeleteCategoryButton category={category} getToken={getToken} onDeleted={(name) => {
-            setCategories((all) => all.filter((c) => c !== name));
-            setCategory("");
-          }} />
-        )}
       </form>
 
       {feed.loading && <LoadingView text="Finding articles" />}
@@ -76,7 +69,11 @@ export function DiscoverFeed({ uid, getToken }: { uid: string; getToken: () => P
       {!feed.loading && !feed.error && articles.length === 0 && <p className="py-6 text-center text-sm text-fg-muted">No unread articles match your keywords right now.</p>}
       <div className="space-y-3 lg:grid lg:grid-cols-2 lg:gap-4 lg:space-y-0">
         {articles.map((article) => (
-          <ArticleCard key={article.id} article={article} uid={uid} getToken={getToken} onOpenArticle={articleOpened} onDone={(id) => setRemoved((prev) => new Set(prev).add(id))} />
+          <ArticleCard key={article.id} article={article} uid={uid} getToken={getToken} onOpenArticle={articleOpened} onDone={(id) => setRemoved((prev) => new Set(prev).add(id))}
+            onCategoryRemoved={(id, name) => {
+              // Shown because of that category: it no longer belongs in this list.
+              if (name === category) setRemoved((prev) => new Set(prev).add(id));
+            }} />
         ))}
       </div>
     </div>

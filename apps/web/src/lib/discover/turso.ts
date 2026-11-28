@@ -174,14 +174,24 @@ export async function deleteArticle(articlesAppUid: string, articleId: number): 
   ], "write");
 }
 
-/** Deletes one of the owner's categories and takes it off every article; the articles themselves stay. */
-export async function deleteCategory(articlesAppUid: string, name: string): Promise<void> {
+/** The article was not in that category, so there was nothing to take off. */
+export class NotInCategoryError extends Error {
+  constructor(articleId: number, name: string) {
+    super(`Article ${articleId} is not in the category "${name}".`);
+    this.name = "NotInCategoryError";
+  }
+}
+
+/** Takes one of the owner's categories off one of their articles; the article and the category both stay. */
+export async function removeArticleCategory(articlesAppUid: string, articleId: number, name: string): Promise<void> {
+  const owned = await getClient().execute({ sql: "SELECT COUNT(*) as count FROM article WHERE id = ? AND created_by_uid = ?", args: [articleId, articlesAppUid] });
+  if (Number(owned.rows[0]?.count ?? 0) === 0) throw new ArticleNotFoundError(articleId);
   const found = await getClient().execute({ sql: "SELECT id FROM user_article_category WHERE name = ? AND created_by_uid = ?", args: [name, articlesAppUid] });
   const row = found.rows[0];
   if (!row) throw new CategoryNotFoundError(name);
-  const id = Number(row.id);
-  await getClient().batch([
-    { sql: "DELETE FROM user_article_category_article WHERE user_article_category_id = ? AND created_by_uid = ?", args: [id, articlesAppUid] },
-    { sql: "DELETE FROM user_article_category WHERE id = ? AND created_by_uid = ?", args: [id, articlesAppUid] },
-  ], "write");
+  const removed = await getClient().execute({
+    sql: "DELETE FROM user_article_category_article WHERE article_id = ? AND user_article_category_id = ? AND created_by_uid = ?",
+    args: [articleId, Number(row.id), articlesAppUid],
+  });
+  if (removed.rowsAffected === 0) throw new NotInCategoryError(articleId, name);
 }

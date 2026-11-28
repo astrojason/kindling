@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createClient } from "@libsql/client";
-import { ArticleNotFoundError, CategoryNotFoundError, deleteArticle, deleteCategory } from "./turso";
+import { ArticleNotFoundError, CategoryNotFoundError, deleteArticle, removeArticleCategory } from "./turso";
 
 const execute = vi.fn();
 const batch = vi.fn();
@@ -36,23 +36,29 @@ describe("deleteArticle", () => {
   });
 });
 
-describe("deleteCategory", () => {
-  it("refuses a category the owner does not have", async () => {
-    execute.mockResolvedValue({ rows: [] });
-    await expect(deleteCategory("uid-1", "Cooking")).rejects.toBeInstanceOf(CategoryNotFoundError);
-    expect(execute.mock.calls[0][0].args).toEqual(["Cooking", "uid-1"]);
-    expect(batch).not.toHaveBeenCalled();
+describe("removeArticleCategory", () => {
+  it("refuses an article that is not the owner's", async () => {
+    execute.mockResolvedValueOnce({ rows: [{ count: 0 }] });
+    await expect(removeArticleCategory("uid-1", 7, "Cooking")).rejects.toBeInstanceOf(ArticleNotFoundError);
+    expect(execute).toHaveBeenCalledTimes(1);
   });
 
-  it("removes the category from every article and deletes it, keeping the articles", async () => {
-    execute.mockResolvedValue({ rows: [{ id: 12 }] });
-    await deleteCategory("uid-1", "Cooking");
-    const [statements, mode] = batch.mock.calls[0];
-    expect(mode).toBe("write");
-    expect(statements).toEqual([
-      { sql: "DELETE FROM user_article_category_article WHERE user_article_category_id = ? AND created_by_uid = ?", args: [12, "uid-1"] },
-      { sql: "DELETE FROM user_article_category WHERE id = ? AND created_by_uid = ?", args: [12, "uid-1"] },
-    ]);
-    expect(statements.some((s: { sql: string }) => s.sql.includes("FROM article "))).toBe(false);
+  it("refuses a category the owner does not have", async () => {
+    execute.mockResolvedValueOnce({ rows: [{ count: 1 }] }).mockResolvedValueOnce({ rows: [] });
+    await expect(removeArticleCategory("uid-1", 7, "Cooking")).rejects.toBeInstanceOf(CategoryNotFoundError);
+    expect(execute.mock.calls[1][0].args).toEqual(["Cooking", "uid-1"]);
+    expect(execute).toHaveBeenCalledTimes(2);
+  });
+
+  it("takes just that category off just that article, keeping both", async () => {
+    execute.mockResolvedValueOnce({ rows: [{ count: 1 }] }).mockResolvedValueOnce({ rows: [{ id: 12 }] }).mockResolvedValueOnce({ rows: [], rowsAffected: 1 });
+    await removeArticleCategory("uid-1", 7, "Cooking");
+    expect(execute.mock.calls[2][0]).toEqual({ sql: "DELETE FROM user_article_category_article WHERE article_id = ? AND user_article_category_id = ? AND created_by_uid = ?", args: [7, 12, "uid-1"] });
+    expect(execute).toHaveBeenCalledTimes(3);
+  });
+
+  it("says so when the article was not in that category", async () => {
+    execute.mockResolvedValueOnce({ rows: [{ count: 1 }] }).mockResolvedValueOnce({ rows: [{ id: 12 }] }).mockResolvedValueOnce({ rows: [], rowsAffected: 0 });
+    await expect(removeArticleCategory("uid-1", 7, "Cooking")).rejects.toThrow('Article 7 is not in the category "Cooking".');
   });
 });

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { authorizeAppUser } from "@/lib/api-auth";
 import { getNoteSettingsAdmin } from "@/lib/firebase-admin";
-import { ArticleNotFoundError, CategoryNotFoundError } from "./turso";
+import { ArticleNotFoundError, CategoryNotFoundError, NotInCategoryError } from "./turso";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -32,7 +32,7 @@ export function parseArticleId(value: unknown): number | null {
 
 /** Maps a failure from the articles database to a response that carries its real message. */
 export function discoverFailure(err: unknown, action: string): NextResponse {
-  if (err instanceof ArticleNotFoundError || err instanceof CategoryNotFoundError) return NextResponse.json({ error: err.message }, { status: 404 });
+  if (err instanceof ArticleNotFoundError || err instanceof CategoryNotFoundError || err instanceof NotInCategoryError) return NextResponse.json({ error: err.message }, { status: 404 });
   console.error(`Discover: ${action} failed`, err);
   return NextResponse.json({ error: message(err) }, { status: 502 });
 }

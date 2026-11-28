@@ -23,6 +23,8 @@ let ingest: Handler;
 let draftRoute: Handler;
 let markRead: Handler;
 let deleteRoute: Handler;
+let removeCategory: Handler;
+let onCategoryRemoved: Mock<(articleId: number, category: string) => void>;
 let onDone: Mock<(articleId: number) => void>;
 let onOpenArticle: Mock<() => void>;
 let container: HTMLElement;
@@ -34,6 +36,8 @@ beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   ingest = vi.fn<(init: RequestInit) => Promise<Response>>(async () => Response.json({ content: TEXT, scraped: true }));
   draftRoute = vi.fn<(init: RequestInit) => Promise<Response>>(async () => Response.json(draft));
+  removeCategory = vi.fn<(init: RequestInit) => Promise<Response>>(async () => Response.json({ ok: true }));
+  onCategoryRemoved = vi.fn<(articleId: number, category: string) => void>();
   deleteRoute = vi.fn<(init: RequestInit) => Promise<Response>>(async () => Response.json({ ok: true }));
   markRead = vi.fn<(init: RequestInit) => Promise<Response>>(async () => Response.json({ ok: true }));
   fetchMock = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async (url, init) => {
@@ -41,6 +45,7 @@ beforeEach(() => {
     if (url === "/api/notes/draft") return draftRoute(init);
     if (url === "/api/discover/mark-read") return markRead(init);
     if (url === "/api/discover/delete-article") return deleteRoute(init);
+    if (url === "/api/discover/remove-category") return removeCategory(init);
     return new Response("{}", { status: 404 });
   });
   vi.stubGlobal("fetch", fetchMock);
@@ -57,7 +62,7 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
-const render = () => act(async () => root.render(createElement(ArticleCard, { article, uid: "u1", getToken: async () => "tok", onDone, onOpenArticle })));
+const render = () => act(async () => root.render(createElement(ArticleCard, { article: { ...article, categories: ["DIY", "Home"] }, uid: "u1", getToken: async () => "tok", onDone, onOpenArticle, onCategoryRemoved })));
 const button = (text: string) => [...container.querySelectorAll("button")].find((b) => b.textContent === text) as HTMLButtonElement;
 const click = (el: Element | undefined) => act(async () => (el as HTMLElement).click());
 const setValue = (el: Element, value: string) => {
@@ -89,7 +94,7 @@ it("says when the article is opened from its title, so reading it counts as expl
 it("always lays out the same five rows (title, details, summary, keywords, actions), so cards side by side line up", async () => {
   const sparse = { ...article, summary: "", keywords: [], readingTime: 0, categories: [] };
   for (const shown of [article, sparse]) {
-    await act(async () => root.render(createElement(ArticleCard, { article: shown, uid: "u1", getToken: async () => "tok", onDone, onOpenArticle })));
+    await act(async () => root.render(createElement(ArticleCard, { article: shown, uid: "u1", getToken: async () => "tok", onDone, onOpenArticle, onCategoryRemoved })));
     const card = container.querySelector("article")!;
     expect(card.children.length).toBe(5);
     // On wide screens each card takes five rows of the feed's grid and shares them with the card beside it.
@@ -161,7 +166,7 @@ it("makes a note: opens the article in a new tab, records the read date, and ope
 it("does not open a link that is not a web address", async () => {
   const open = vi.fn();
   vi.stubGlobal("open", open);
-  await act(async () => root.render(createElement(ArticleCard, { article: { ...article, url: "javascript:alert(1)" }, uid: "u1", getToken: async () => "tok", onDone, onOpenArticle })));
+  await act(async () => root.render(createElement(ArticleCard, { article: { ...article, url: "javascript:alert(1)" }, uid: "u1", getToken: async () => "tok", onDone, onOpenArticle, onCategoryRemoved })));
   await click(button("Make a note"));
   expect(open).not.toHaveBeenCalled();
   expect(onOpenArticle).not.toHaveBeenCalled();
@@ -298,4 +303,30 @@ it("keeps the dialog open with the full error when the delete fails, and cancels
   expect(onDone).not.toHaveBeenCalled();
   await click(button("Cancel"));
   expect(container.querySelector("[role='alertdialog']")).toBeNull();
+});
+
+it("takes one category off the article after a confirmation that names both", async () => {
+  await render();
+  await click(container.querySelector("button[aria-label='Remove DIY from this article']") ?? undefined);
+  const dialog = container.querySelector("[role='alertdialog']");
+  expect(dialog?.textContent).toContain("“DIY”");
+  expect(dialog?.textContent).toContain("Dovetail joints");
+  expect(removeCategory).not.toHaveBeenCalled();
+
+  await click(button("Remove category"));
+  expect(body(removeCategory)).toEqual({ articleId: 5, name: "DIY" });
+  expect(container.querySelector("[role='alertdialog']")).toBeNull();
+  expect(container.querySelector("button[aria-label='Remove DIY from this article']")).toBeNull();
+  expect(container.querySelector("button[aria-label='Remove Home from this article']")).not.toBeNull();
+  expect(toast).toHaveBeenCalledWith("Took “DIY” off “Dovetail joints”.");
+  expect(onCategoryRemoved).toHaveBeenCalledWith(5, "DIY");
+});
+
+it("keeps the category and shows the full error when it could not be taken off", async () => {
+  removeCategory.mockResolvedValueOnce(Response.json({ error: "Article 5 is not in the category \"DIY\"." }, { status: 404 }));
+  await render();
+  await click(container.querySelector("button[aria-label='Remove DIY from this article']") ?? undefined);
+  await click(button("Remove category"));
+  expect(container.querySelector("[role='alertdialog'] [role='alert']")?.textContent).toContain('not in the category "DIY"');
+  expect(onCategoryRemoved).not.toHaveBeenCalled();
 });
