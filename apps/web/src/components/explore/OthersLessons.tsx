@@ -10,6 +10,7 @@ export function OthersLessons({ lessons }: { lessons: ExploreLesson[] }) {
       <h1 className="mb-1 font-heading text-xl font-bold text-fg-strong">More lessons</h1>
       <p className="mb-4 text-xs text-fg-muted">Lessons Kindling made for other readers.</p>
       <PagedLinkList
+        param="page"
         items={lessons.map((lesson) => ({
           key: lesson.id,
           href: `/explore/${lesson.id}`,

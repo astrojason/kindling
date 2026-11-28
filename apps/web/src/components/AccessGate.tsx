@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { AccessPending } from "@/components/AccessPending";
 import { LandingPage } from "@/components/LandingPage";
 import { LoadingView } from "@/components/lesson/LoadingView";
@@ -45,5 +45,6 @@ export function AccessGate({ children, signedOut = <LandingPage /> }: { children
     return <AccessPending status={status === "revoked" ? "revoked" : "pending"} />;
   }
 
-  return <>{children}</>;
+  // Screens keep state in the URL (`useSearchParams`), which needs a Suspense boundary above it.
+  return <Suspense fallback={<div className="flex min-h-screen items-center justify-center"><LoadingView text="Loading" /></div>}>{children}</Suspense>;
 }

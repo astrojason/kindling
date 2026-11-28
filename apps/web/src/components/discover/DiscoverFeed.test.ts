@@ -7,7 +7,10 @@ import type { DiscoverArticle } from "@random-knowledge/shared/discover";
 import { nowMs } from "@/lib/clock";
 import { todayStr } from "@/lib/date";
 import { addStats } from "@/lib/firestore";
+import { goTo } from "@/test/navigation";
 import { DiscoverFeed } from "./DiscoverFeed";
+
+vi.mock("next/navigation", () => import("@/test/navigation"));
 
 const toast = vi.hoisted(() => vi.fn());
 vi.mock("@/components/Toast", () => ({ useToast: () => toast }));
@@ -39,6 +42,7 @@ beforeEach(() => {
   toast.mockReset();
   fetchMock = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () => Response.json({ articles: [art(1, "Dovetails"), art(2, "Mortise")], categories: ["DIY", "Home"] }));
   vi.stubGlobal("fetch", fetchMock);
+  goTo("/discover");
   container = document.createElement("div");
   root = createRoot(container);
 });
@@ -84,6 +88,21 @@ it("searches and filters by category, asking the feed again", async () => {
 
   await setValue(container.querySelector("select[aria-label='Category']")!, "DIY");
   expect(fetchMock.mock.calls.at(-1)![0]).toBe("/api/discover/feed?search=chisel&category=DIY");
+});
+
+it("keeps the search and category in the URL, and opens with them from a link", async () => {
+  await render();
+  await setValue(container.querySelector("input[aria-label='Search articles']")!, "chisel");
+  await submit();
+  await setValue(container.querySelector("select[aria-label='Category']")!, "DIY");
+  expect(window.location.search).toBe("?search=chisel&category=DIY");
+
+  await act(async () => root.unmount());
+  root = createRoot(container);
+  goTo("/discover?search=plane&category=Home");
+  await render();
+  expect(fetchMock.mock.calls.at(-1)![0]).toBe("/api/discover/feed?search=plane&category=Home");
+  expect((container.querySelector("input[aria-label='Search articles']") as HTMLInputElement).value).toBe("plane");
 });
 
 it("offers the categories the feed returned", async () => {

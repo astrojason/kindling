@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import ExplorePage from "./page";
 
 let explore: { loading: boolean; data: unknown; error: string | null } = { loading: false, data: null, error: null };
+vi.mock("next/navigation", () => import("@/test/navigation"));
 vi.mock("@/lib/useExplore", async (orig) => ({ ...(await orig<typeof import("@/lib/useExplore")>()), useExplore: () => explore }));
 vi.mock("@/lib/auth-context", () => ({ useAuth: () => ({ user: { uid: "me", getIdToken: async () => "t" }, claims: {} }) }));
 vi.mock("@/components/AccessGate", () => ({ AccessGate: ({ children }: { children: unknown }) => children }));

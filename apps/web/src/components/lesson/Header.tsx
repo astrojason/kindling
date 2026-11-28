@@ -58,7 +58,7 @@ export function Header({
   );
 }
 
-function FlameIcon({ className }: { className?: string }) {
+export function FlameIcon({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 20 20" fill="currentColor" className={className} aria-hidden="true">
       <path d="M10 1.5c.4 2.3-.6 3.7-1.9 5.1-1.4 1.5-3 3.2-3 5.9a4.9 4.9 0 0 0 9.8 0c0-1.7-.7-2.9-1.5-3.9-.1.9-.5 1.7-1.2 2.3.2-2.4-.7-3.7-2.2-6.1Zm0 5.6c1 1.5 1.5 2.6 1.4 3.9a1.9 1.9 0 1 1-3.7-.4c.1-1.5 1.1-2.4 2.3-3.5Z" />

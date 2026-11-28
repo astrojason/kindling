@@ -26,6 +26,7 @@ export function PastLessons({ uid }: { uid: string }) {
               <p className="text-sm text-fg-muted">Your lessons will build up here.</p>
             ) : (
               <PagedLinkList
+                param="lessons"
                 items={history.map((entry) => ({ key: entry.date, href: `/lesson/${entry.date}`, title: entry.title, detail: `${formatDateLabel(entry.date)} · ${CATEGORIES[entry.category]}` }))}
               />
             )}
@@ -34,6 +35,7 @@ export function PastLessons({ uid }: { uid: string }) {
             <section>
               <h2 className={heading}>Saved from others</h2>
               <PagedLinkList
+                param="saved"
                 items={stash.map((entry) => ({ key: entry.id, href: `/stash/${entry.id}`, title: entry.title, detail: `${CATEGORIES[entry.category]}${entry.sharedBy ? ` · from ${entry.sharedBy}` : ""}` }))}
               />
             </section>

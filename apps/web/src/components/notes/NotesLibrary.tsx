@@ -1,22 +1,27 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import type { Note } from "@random-knowledge/shared/notes";
 import { ageLabel, dueLabel, filterNotes, reviewedLabel, sortNotes, type NoteSort } from "@random-knowledge/shared/notes-view";
 import { getUniqueTags } from "@random-knowledge/shared/tags";
 import { StrengthBar } from "./StrengthBar";
 import { fieldClass } from "@/components/form/field";
+import { useUrlParam } from "@/lib/useUrlParam";
 
 const SORTS: NoteSort[] = ["recent", "strength", "tag"];
 const chip = (active: boolean) =>
   `shrink-0 rounded-full px-3 py-1 text-xs font-bold ${active ? "bg-accent text-accent-fg" : "border border-border text-fg-muted hover:border-accent"}`;
 
-/** The notes archive: search, tag chips and sort over a list that links to each note. */
+/** The notes archive: search, tag chips and sort over a list that links to each note. The filters live in the URL. */
 export function NotesLibrary({ notes, error = null, now = new Date() }: { notes: Note[]; error?: string | null; now?: Date }) {
-  const [query, setQuery] = useState("");
-  const [tag, setTag] = useState("all");
-  const [sort, setSort] = useState<NoteSort>("recent");
+  const [query, setQuery] = useUrlParam("q");
+  const [tag, setTag] = useUrlParam("tag", "all");
+  const [sortParam, setSort] = useUrlParam("sort", "recent");
+  const sort: NoteSort = SORTS.includes(sortParam as NoteSort) ? (sortParam as NoteSort) : "recent";
+  // A note opened from the list keeps the filters, so the list beside it (on a desktop) stays as it was.
+  const filters = useSearchParams().toString();
 
   const tags = useMemo(() => ["all", ...getUniqueTags(notes)], [notes]);
   const visible = useMemo(() => sortNotes(filterNotes(notes, { query, tag }), sort), [notes, query, tag, sort]);
@@ -71,7 +76,7 @@ export function NotesLibrary({ notes, error = null, now = new Date() }: { notes:
             <ul className="space-y-2">
               {visible.map((n) => (
                 <li key={n.id}>
-                  <Link href={`/notes/${n.id}`} className="block rounded-sm border border-border px-3.5 py-3 hover:border-accent">
+                  <Link href={`/notes/${n.id}${filters ? `?${filters}` : ""}`} className="block rounded-sm border border-border px-3.5 py-3 hover:border-accent">
                     <span className="text-[11px] font-extrabold uppercase tracking-wide text-accent">{n.tag}</span>
                     <span data-title className="block text-sm font-semibold text-fg-strong">{n.title}</span>
                     <span className="mt-1 block text-xs text-fg-muted">

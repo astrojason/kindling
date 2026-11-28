@@ -4,7 +4,10 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Note } from "@random-knowledge/shared/notes";
+import { goTo } from "@/test/navigation";
 import { NotesLibrary } from "./NotesLibrary";
+
+vi.mock("next/navigation", () => import("@/test/navigation"));
 
 vi.mock("next/link", () => ({ default: ({ href, children, className }: { href: string; children: unknown; className?: string }) => createElement("a", { href, className }, children as never) }));
 
@@ -25,6 +28,7 @@ let container: HTMLElement;
 let root: Root;
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  goTo("/notes");
   container = document.createElement("div");
   root = createRoot(container);
 });
@@ -106,4 +110,23 @@ it("marks the notes whose review is due", async () => {
   expect(text("Overdue note")).toContain("due now");
   expect(text("Later note")).not.toContain("due now");
   expect(text("Later note")).toContain("in 5d");
+});
+
+it("opens with the search, tag and sort from the URL, so a filtered list can be linked to", async () => {
+  goTo("/notes?q=quant&tag=physics&sort=strength");
+  await render();
+  expect(titles()).toEqual(["Quantum"]);
+  expect((container.querySelector("input[aria-label='Search notes']") as HTMLInputElement).value).toBe("quant");
+  expect(byText("button", "strength")?.getAttribute("aria-pressed")).toBe("true");
+  // Opening a note keeps the filters, so the list beside it on a desktop stays as it was.
+  expect(container.querySelector("li a")?.getAttribute("href")).toBe("/notes/c?q=quant&tag=physics&sort=strength");
+});
+
+it("writes the filters into the URL as they change", async () => {
+  await render();
+  await click(byText("button", "physics"));
+  await click(byText("button", "tag"));
+  expect(window.location.search).toBe("?tag=physics&sort=tag");
+  await click(byText("button", "all"));
+  expect(window.location.search).toBe("?sort=tag");
 });

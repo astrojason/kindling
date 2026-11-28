@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { getHistory, getStash } from "@/lib/firestore";
 import { PastLessons } from "./PastLessons";
 
+vi.mock("next/navigation", () => import("@/test/navigation"));
 vi.mock("@/lib/firestore", () => ({ getHistory: vi.fn(), getStash: vi.fn() }));
 vi.mock("@/lib/auth-context", () => ({ useAuth: () => ({ user: null }) }));
 vi.mock("@/lib/usePendingRequests", () => ({ usePendingRequests: () => ({ count: null, error: null }) }));

@@ -7,16 +7,17 @@ import { LoadingView } from "@/components/lesson/LoadingView";
 import { requestJson } from "@/lib/api-client";
 import { useLoad } from "@/lib/useLoad";
 import { fieldClass } from "@/components/form/field";
+import { useUrlParam } from "@/lib/useUrlParam";
 import { Select } from "@/components/form/Select";
 import { ArticleCard } from "./ArticleCard";
 import { useExploreTime } from "./useExploreTime";
 
 
-/** Unread articles from the user's library that match their keywords, with search and category filters. Time here counts toward today's learning time. */
+/** Unread articles from the user's library that match their keywords, with search and category filters (kept in the URL). Time here counts toward today's learning time. */
 export function DiscoverFeed({ uid, getToken }: { uid: string; getToken: () => Promise<string> }) {
-  const [search, setSearch] = useState("");
-  const [applied, setApplied] = useState("");
-  const [category, setCategory] = useState("");
+  const [applied, setApplied] = useUrlParam("search");
+  const [search, setSearch] = useState(applied);
+  const [category, setCategory] = useUrlParam("category");
   const [categories, setCategories] = useState<string[]>([]);
   const [removed, setRemoved] = useState<Set<number>>(new Set());
   const articleOpened = useExploreTime(uid);
