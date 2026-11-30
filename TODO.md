@@ -18,7 +18,7 @@ Decisions: name **Kindling** (spark motif; domain `kindling.astrojason.com`), br
 
 ## Desktop and tablet layouts (phone layouts must not change)
 
-- [ ] iPad app (`ios.supportsTablet` on, landscape on iPad only): side navigation instead of the bottom bar, width-capped content, two-column Today and Review, list/detail panes for Notes and Explore. Verify on the iPad with `npm run install:ipad` (not run yet), in portrait, landscape and Split View; update the App Store listing for iPad screenshots (an iPad 13" set is then required)
+- [ ] Update the App Store listing with iPad screenshots (an iPad 13" set is required now that the app supports iPad)
 - [ ] Web desktop and iPad: Today follows the "Kindling Desktop" design (claude.ai/design project d5b9e7e4-e6a0-4737-9176-c93254c84759), and the lesson opened from Today has its own desktop layout in the same style (header bar, banner with the title and steps, reading column beside a panel), not yet checked against a real account in a browser; the other screens (Notes, Review, Library, Profile, Settings) still need their own desktop and iPad designs. The phone layout (below `lg`) stays as is
 
 ## Brightly UI + features (shipped, needs verification)
