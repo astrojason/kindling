@@ -60,9 +60,9 @@ describe('buildDraftPrompt', () => {
     expect(prompt).toContain('Body text here')
   })
 
-  it('asks for the four required JSON fields', () => {
+  it('asks for the three drafted JSON fields, not a summary of the article', () => {
     const prompt = buildDraftPrompt('T', 'B')
-    expect(prompt).toContain('what_it_said')
+    expect(prompt).not.toContain('what_it_said')
     expect(prompt).toContain('why_it_matters')
     expect(prompt).toContain('application')
     expect(prompt).toContain('tag')

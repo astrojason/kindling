@@ -57,9 +57,9 @@ The user's note:
 Now answer the user's follow-up questions about the note's topic, its ideas and the gaps your assessment named. Be clear, accurate and brief, and say so when something goes beyond what the note covers or you are not sure. Do not quiz the user or ask them questions back, do not give or change a rating, and never write RATING: or SESSION_COMPLETE.`;
 }
 
-/** Prompt that turns an article into a draft spaced-repetition note, answered as a JSON object. */
+/** Prompt that drafts the rest of a note from an article (the article text itself is saved as "what it said"), answered as a JSON object. */
 export function buildDraftPrompt(title: string, body: string): string {
-  return `You are drafting a spaced-repetition note from an article for the Kindling app.
+  return `You are drafting a spaced-repetition note from an article for the Kindling app. The article text below is saved in the note as is; you write only the fields listed.
 
 Article title: ${title}
 Article text:
@@ -67,7 +67,6 @@ ${body}
 
 Produce a JSON object with exactly these fields:
 - "tag": a single short lowercase topic tag (one or two words)
-- "what_it_said": a factual, concrete summary of the article's core claim or content (2-4 sentences)
 - "why_it_matters": why this idea is significant or useful (1-3 sentences)
 - "application": a plain-language explanation or analogy a reader could use to explain this idea to someone else (not an action plan)
 

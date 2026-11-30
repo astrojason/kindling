@@ -10,7 +10,7 @@ function request(body: unknown = { title: "T", content: "body text" }, authoriza
   return new Request("http://localhost/api/notes/draft", { method: "POST", headers: { authorization }, body: typeof body === "string" ? body : JSON.stringify(body) });
 }
 const ai = (obj: object, tokens = 120) => ({ choices: [{ message: { content: JSON.stringify(obj) } }], usage: { total_tokens: tokens } });
-const draft = { tag: "physics", what_it_said: "W", why_it_matters: "Y", application: "A" };
+const draft = { tag: "physics", why_it_matters: "Y", application: "A" };
 
 let fetchMock: ReturnType<typeof vi.fn>;
 beforeEach(() => {
@@ -84,14 +84,20 @@ describe("token budget", () => {
 });
 
 describe("drafting", () => {
-  it("returns the four draft fields", async () => {
+  it("returns the drafted fields, with the pasted text as what it said", async () => {
     const res = await POST(request());
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual(draft);
+    expect(await res.json()).toEqual({ ...draft, what_it_said: "body text" });
+  });
+
+  it("keeps the pasted text exactly, never the model's summary of it", async () => {
+    const pasted = "Line one.\n\n- a **bullet**\n  indented line";
+    mockCreate.mockResolvedValue(ai({ ...draft, what_it_said: "A summary" }));
+    expect((await (await POST(request({ title: "T", content: pasted }))).json()).what_it_said).toBe(pasted);
   });
 
   it("defaults the tag to an empty string when the model omits it", async () => {
-    mockCreate.mockResolvedValue(ai({ what_it_said: "W", why_it_matters: "Y", application: "A" }));
+    mockCreate.mockResolvedValue(ai({ why_it_matters: "Y", application: "A" }));
     expect((await (await POST(request())).json()).tag).toBe("");
   });
 

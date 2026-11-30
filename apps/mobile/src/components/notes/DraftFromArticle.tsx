@@ -7,7 +7,7 @@ import { ErrorBox } from "../ErrorBox";
 import { Button } from "../ui";
 import { Field } from "./Field";
 
-/** Paste an article and let the AI draft a note from it; the draft is handed back for the user to review and edit. */
+/** Paste an article and let the AI draft a note from it: the pasted text becomes "What did it say?" exactly, and the AI drafts the rest; the draft is handed back for the user to review and edit. */
 export function DraftFromArticle({ getToken, onDraft }: { getToken: () => Promise<string>; onDraft: (draft: Partial<CreateNoteInput>) => void }) {
   const theme = useTheme();
   const [title, setTitle] = useState("");

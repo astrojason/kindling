@@ -8,12 +8,14 @@ export const dynamic = "force-dynamic";
 
 interface DraftFields {
   tag?: string;
-  what_it_said?: string;
   why_it_matters?: string;
   application?: string;
 }
 
-/** Drafts a spaced-repetition note (tag + what / why / application) from an article's title and text. */
+/**
+ * Drafts a spaced-repetition note from an article's title and text. "What it said" is the pasted text itself, kept
+ * exactly as given (never summarized); the model only drafts the tag, why it matters and the explanation.
+ */
 export async function POST(request: Request) {
   const authorized = await authorizeAppUser(request);
   if (authorized instanceof NextResponse) return authorized;
@@ -55,9 +57,9 @@ export async function POST(request: Request) {
     console.error("Note draft: malformed JSON from the model", err);
     return NextResponse.json({ error: "OpenAI returned malformed JSON" }, { status: 502 });
   }
-  if (!parsed.what_it_said || !parsed.why_it_matters || !parsed.application) {
+  if (!parsed.why_it_matters || !parsed.application) {
     return NextResponse.json({ error: "OpenAI response missing required fields" }, { status: 502 });
   }
 
-  return NextResponse.json({ tag: parsed.tag ?? "", what_it_said: parsed.what_it_said, why_it_matters: parsed.why_it_matters, application: parsed.application });
+  return NextResponse.json({ tag: parsed.tag ?? "", what_it_said: article, why_it_matters: parsed.why_it_matters, application: parsed.application });
 }
