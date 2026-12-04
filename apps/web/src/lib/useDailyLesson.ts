@@ -267,7 +267,8 @@ export function useDailyLesson(user: User | null) {
     if (!user || !next || busy.current) return;
     try {
       const savedProgress = await getProgress(user.uid, key);
-      sessionStart.current = null;
+      // Started here, not left to the phase effect: going from one unread lesson to another does not change the phase.
+      sessionStart.current = savedProgress?.done ? null : Date.now();
       setLessonKey(key);
       setErrorMessage(null);
       setRewardError(null);

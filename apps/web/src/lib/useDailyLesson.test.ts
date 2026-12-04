@@ -298,3 +298,22 @@ describe("preparing enough lessons for the daily goal", () => {
     expect(current.plan).toHaveLength(1);
   });
 });
+
+describe("learning time", () => {
+  it("counts the reading of a lesson opened from today's plan, not just its quiz", async () => {
+    let now = Date.now();
+    vi.spyOn(Date, "now").mockImplementation(() => now);
+    vi.mocked(store.getStats).mockResolvedValue({ xp: 0, goalMinutes: 3, seconds: {} });
+    vi.mocked(store.completeDailyLesson).mockImplementation(async (_uid, _key, progress) => ({ progress, streak: { streak: 1, longest: 1, lastDate: null } }));
+    await mount();
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+    // The first lesson is loaded but unread, so opening the second leaves the phase at "lesson".
+    await act(async () => current.actions.openLesson(`${current.date}~2`));
+    now += 8 * 60_000;
+    await act(async () => current.actions.startQuiz());
+    now += 60_000;
+    await act(async () => current.actions.selectOption(0));
+    await act(async () => current.actions.nextQuestion());
+    expect(store.addStats).toHaveBeenCalledWith(user.uid, current.date, expect.objectContaining({ seconds: 9 * 60 }));
+  });
+});
