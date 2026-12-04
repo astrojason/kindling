@@ -1,5 +1,9 @@
 # TODO
 
+## Lesson learning time
+
+- [ ] Time lessons with the shared study timer (as Notes and Explore do), web and mobile: today time is saved only when the quiz is finished, reopening a lesson from Today can restart its clock, and on web the first lesson's clock starts when Today loads
+
 ## Merge with commonbook into "Kindling" (new app, new Firebase project, new bundle ID)
 
 Decisions: name **Kindling** (spark motif; domain `kindling.astrojason.com`), brand-new Firebase project and iOS bundle ID (the App Store submission for `com.astrojason.random-knowledge` was cancelled, so nothing is live), this repo becomes the host (renamed `kindling.astrojason.com`), `commonbook.astrojason.com` is archived with its git history, Brightly look for everything, ALL data from both old projects (`random-knowledge-ea232`, `recall-4899d`) migrates.
