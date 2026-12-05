@@ -74,6 +74,8 @@ export interface ReviewCard {
   box: number;
   /** Local calendar date (YYYY-MM-DD) the card is next due. */
   due: string;
+  /** Local calendar date the card was last rated, which counts it against that day's review limit. Absent until rated. */
+  reviewedOn?: string;
 }
 
 /** Points and learning time at users/{uid}/meta/stats. `seconds` is real time spent in lessons and reviews, keyed by local date. */

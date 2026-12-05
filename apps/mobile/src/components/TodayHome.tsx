@@ -2,9 +2,9 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-nati
 import { SymbolView } from "expo-symbols";
 import { CATEGORIES } from "@random-knowledge/shared/categories";
 import type { PlanItem } from "@random-knowledge/shared/lesson-plan";
-import { dueNotes, upcomingNotes } from "@random-knowledge/shared/notes-view";
+import { dailyReview } from "@random-knowledge/shared/daily-review";
+import { upcomingNotes } from "@random-knowledge/shared/notes-view";
 import { reviewSummary } from "@random-knowledge/shared/review-summary";
-import { dueCards } from "@random-knowledge/shared/srs";
 import { getStreakStatus } from "@random-knowledge/shared/streak";
 import type { StatsData, StreakData } from "@random-knowledge/shared/types";
 import { goalFraction, levelFor, minutesOn, weekDays } from "@random-knowledge/shared/xp";
@@ -48,12 +48,14 @@ export function TodayHome({
   const progress = useProgressData(uid, refreshKey);
   const stats = progress.data?.stats;
   const { notes, error: notesError } = useNotes(uid);
-  const review = progress.data ? reviewSummary({ dueCards: dueCards(progress.data.cards, date).length, totalCards: progress.data.cards.length, dueNotes: notes ? dueNotes(notes).length : 0, totalNotes: notes?.length ?? 0 }) : null;
+  const today = dailyReview({ cards: progress.data?.cards ?? [], notes: notes ?? [] });
+  const review = progress.data ? reviewSummary({ dueCards: today.cards.length, totalCards: progress.data.cards.length, dueNotes: today.notes.length, totalNotes: notes?.length ?? 0, limitReached: today.limitReached }) : null;
+  const dueToday = progress.data && notes ? today.notes : [];
   const dueCount = review?.count ?? 0;
   const doneCount = plan.filter((item) => item.done).length;
   const totalMinutes = plan.reduce((sum, item) => sum + (item.minutes ?? 0), 0);
   const next = plan.find((item) => item.status === "ready" && !item.done);
-  useAppBadge(uid, date, notes ? dueNotes(notes).length : null, !!next);
+  useAppBadge(uid, notes, !!next);
   const failed = plan.some((item) => item.status === "error");
   const preparing = plan.some((item) => item.status === "queued" || item.status === "generating");
 
@@ -63,7 +65,7 @@ export function TodayHome({
       <TabletToday
         date={date} plan={plan} streakCount={getStreakStatus(streak, date).count} stats={stats ?? null}
         reviewCount={progress.data && (notes || notesError) ? dueCount : null} reviewHint={review?.hint ?? ""}
-        due={notes ? dueNotes(notes, now) : []} upcoming={notes ? upcomingNotes(notes, now).slice(0, 8) : []}
+        due={dueToday} upcoming={notes ? upcomingNotes(notes, now).slice(0, 8) : []}
         notesError={notesError} onStart={onStart} onOpen={onOpen} onRetry={onRetry} onOpenReview={onOpenReview} onOpenNote={onOpenNote}
       />
     );
@@ -157,7 +159,7 @@ export function TodayHome({
           )}
         </View>
       )}
-      <DueNotes notes={notes ?? []} error={notesError ? `Could not load your notes for review: ${notesError}` : null} onOpen={onOpenNote} />
+      <DueNotes due={dueToday} error={notesError ? `Could not load your notes for review: ${notesError}` : null} onOpen={onOpenNote} />
       </View>
       </View>
     </View>

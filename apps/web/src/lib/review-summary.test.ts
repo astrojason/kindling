@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { reviewSummary } from "@random-knowledge/shared/review-summary";
 
-const base = { dueCards: 0, totalCards: 0, dueNotes: 0, totalNotes: 0 };
+const base = { dueCards: 0, totalCards: 0, dueNotes: 0, limitReached: false, totalNotes: 0 };
 
 describe("reviewSummary", () => {
   it("counts lesson cards and notes together", () => {

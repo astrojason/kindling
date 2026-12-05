@@ -6,9 +6,11 @@ import { getStorage } from "firebase-admin/storage";
 import type { AccessRequest } from "@/lib/auth-guard";
 import { CATEGORY_KEYS, defaultWeights, type CategoryKey, type Weights } from "@/lib/categories";
 import { fromFirestoreLesson, toFirestoreLesson } from "@/lib/lesson-storage";
-import type { CronRunLogEntry, CronRunResult, GenerationLogEntry, GenerationSource, HistoryEntry, Lesson, ExploreLesson, PushToken, SharePreview } from "@/lib/types";
+import type { CronRunLogEntry, CronRunResult, GenerationLogEntry, GenerationSource, HistoryEntry, Lesson, ExploreLesson, PushToken, ReviewCard, SharePreview } from "@/lib/types";
 import { mergeRoleClaim } from "@/lib/claims";
 import { exploreLessonId } from "@/lib/explore-id";
+import { dailyReview } from "@random-knowledge/shared/daily-review";
+import type { Note } from "@random-knowledge/shared/notes";
 
 const STORAGE_BUCKET = process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET;
 
@@ -163,19 +165,23 @@ export async function getPushTokenAdmin(uid: string): Promise<PushToken | null> 
 
 /**
  * What the app icon badge should read for this user: today's lesson if it exists and isn't finished,
- * plus review cards and notes that are due. Mirrors what the Today screen shows as waiting.
+ * plus today's reviews (up to the daily limit). Mirrors what the Today screen shows as waiting.
  */
-export async function getBadgeCountAdmin(uid: string, date: string): Promise<number> {
+export async function getBadgeCountAdmin(uid: string, date: string, timeZone: string): Promise<number> {
   const userRef = getFirestore(getAdminApp()).collection("users").doc(uid);
   const [lessonSnap, progressSnap, cardsSnap, notesSnap] = await Promise.all([
     userRef.collection("lessons").doc(date).get(),
     userRef.collection("progress").doc(date).get(),
-    userRef.collection("reviewCards").where("due", "<=", date).count().get(),
-    userRef.collection("notes").where("next_review_at", "<=", new Date()).get(),
+    userRef.collection("reviewCards").get(),
+    userRef.collection("notes").where("deleted_at", "==", null).get(),
   ]);
   const lessonPending = lessonSnap.exists && progressSnap.data()?.done !== true ? 1 : 0;
-  const dueNotes = notesSnap.docs.filter((d) => d.data().deleted_at == null).length;
-  return lessonPending + cardsSnap.data().count + dueNotes;
+  const review = dailyReview({
+    cards: cardsSnap.docs.map((d) => d.data() as ReviewCard),
+    notes: notesSnap.docs.map((d) => ({ id: d.id, ...d.data() }) as Note),
+    timeZone,
+  });
+  return lessonPending + review.cards.length + review.notes.length;
 }
 
 /**

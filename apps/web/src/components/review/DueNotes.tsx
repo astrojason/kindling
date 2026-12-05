@@ -1,10 +1,9 @@
 import Link from "next/link";
 import type { Note } from "@random-knowledge/shared/notes";
-import { dueLabel, dueNotes } from "@random-knowledge/shared/notes-view";
+import { dueLabel } from "@random-knowledge/shared/notes-view";
 
-/** The notes whose review has come round, each linking to the note; nothing at all when none are due. */
-export function DueNotes({ notes, error, now = new Date() }: { notes: Note[]; error: string | null; now?: Date }) {
-  const due = dueNotes(notes, now);
+/** The notes picked for today's review, each linking to the note; nothing at all when there are none. */
+export function DueNotes({ due, error, now = new Date() }: { due: Note[]; error: string | null; now?: Date }) {
   if (error) return <pre role="alert" className="mb-4 whitespace-pre-wrap rounded-sm bg-rust-soft p-3 text-xs text-rust select-all">{error}</pre>;
   if (due.length === 0) return null;
 

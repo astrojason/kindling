@@ -134,7 +134,7 @@ it("badges the app with the full count of lesson plus due reviews, even when the
   const response = await POST(request());
   const body = await response.json();
   expect(body.results).toEqual([{ uid: "alice", status: "already-had-lesson" }]);
-  expect(getBadgeCountAdmin).toHaveBeenCalledWith("alice", body.date);
+  expect(getBadgeCountAdmin).toHaveBeenCalledWith("alice", body.date, "America/Los_Angeles");
   expect(sendBadgePush).toHaveBeenCalledWith("ExponentPushToken[abc]", 7);
 });
 

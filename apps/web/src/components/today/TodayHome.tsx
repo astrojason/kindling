@@ -8,11 +8,11 @@ import { PlanCard } from "@/components/today/PlanCard";
 import { ReviewRow } from "@/components/today/ReviewRow";
 import { StatChips } from "@/components/today/StatChips";
 import { LoadingView } from "@/components/lesson/LoadingView";
-import { dueNotes, upcomingNotes } from "@random-knowledge/shared/notes-view";
+import { dailyReview } from "@random-knowledge/shared/daily-review";
+import { upcomingNotes } from "@random-knowledge/shared/notes-view";
 import { reviewSummary } from "@random-knowledge/shared/review-summary";
 import { DesktopToday } from "@/components/today/DesktopToday";
 import { getStreakStatus } from "@/lib/streak";
-import { dueCards } from "@/lib/srs";
 import { useNotes } from "@/lib/useNotes";
 import { useProgressData } from "@/lib/useProgressData";
 import type { PlanItem } from "@/lib/lesson-plan";
@@ -37,13 +37,16 @@ export function TodayHome({
   const { notes, error: notesError } = useNotes(uid);
   const now = new Date();
   const reviewReady = !!progress.data && !!(notes || notesError);
-  const review = progress.data ? reviewSummary({ dueCards: dueCards(progress.data.cards, date).length, totalCards: progress.data.cards.length, dueNotes: notes ? dueNotes(notes).length : 0, totalNotes: notes?.length ?? 0 }) : null;
+  const today = dailyReview({ cards: progress.data?.cards ?? [], notes: notes ?? [], now });
+  const reviewCounts = { dueCards: today.cards.length, totalCards: progress.data?.cards.length ?? 0, dueNotes: today.notes.length, totalNotes: notes?.length ?? 0, limitReached: today.limitReached };
+  const review = progress.data ? reviewSummary(reviewCounts) : null;
+  const dueToday = reviewReady ? today.notes : [];
   return (
     <>
     <DesktopToday
       date={date} plan={plan} streakCount={getStreakStatus(streak, date).count} stats={progress.data?.stats ?? null}
       reviewCount={reviewReady ? review?.count ?? 0 : null} reviewHint={review?.hint ?? ""}
-      due={notes ? dueNotes(notes, now) : []} upcoming={notes ? upcomingNotes(notes, now).slice(0, 8) : []} notesError={notesError}
+      due={dueToday} upcoming={notes ? upcomingNotes(notes, now).slice(0, 8) : []} notesError={notesError}
       now={now} onStart={onStart} onOpen={onOpen} onRetry={onRetry}
     />
     <div className="flex flex-col gap-4 lg:hidden">
@@ -72,9 +75,9 @@ export function TodayHome({
         <div className="flex flex-col gap-4">
           {/* Judge "nothing due" only once the notes have loaded (or failed), so it never flashes while they are still coming. */}
           {progress.data && (notes || notesError) && (
-            <ReviewRow dueCards={dueCards(progress.data.cards, date).length} totalCards={progress.data.cards.length} dueNotes={notes ? dueNotes(notes).length : 0} totalNotes={notes?.length ?? 0} />
+            <ReviewRow {...reviewCounts} />
           )}
-          <DueNotes notes={notes ?? []} error={notesError} />
+          <DueNotes due={dueToday} error={notesError} />
 
           <section aria-label="Keep exploring">
             <h2 className="mb-3 text-lg font-extrabold text-fg-strong">Keep exploring</h2>

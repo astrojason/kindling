@@ -22,13 +22,15 @@ const MAX_CARD_SECONDS = 120;
 /** Works through the due cards: think, show the answer, rate it. Each rating saves the card's new schedule and the points. */
 export function ReviewSession({ uid, today, cards }: { uid: string; today: string; cards: ReviewCard[] }) {
   const theme = useTheme();
+  // The day's picks can be recalculated while this is open, so the session keeps the ones it started with.
+  const [queue] = useState(cards);
   const [index, setIndex] = useState(0);
   const [revealed, setRevealed] = useState(false);
   const [saving, setSaving] = useState<ReviewRating | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [earned, setEarned] = useState(0);
   const shownAt = useRef(nowMs());
-  const card = cards[index];
+  const card = queue[index];
 
   async function rate(rating: ReviewRating) {
     setSaving(rating);
@@ -54,14 +56,14 @@ export function ReviewSession({ uid, today, cards }: { uid: string; today: strin
     return (
       <View style={styles.done}>
         <Text style={{ color: theme.fgStrong, fontSize: 24, fontWeight: "800", marginBottom: 4 }}>All caught up</Text>
-        <Text style={{ color: theme.fgMuted, fontSize: 14 }}>You reviewed {cards.length} {cards.length === 1 ? "card" : "cards"} and earned {earned} points.</Text>
+        <Text style={{ color: theme.fgMuted, fontSize: 14 }}>You reviewed {queue.length} {queue.length === 1 ? "card" : "cards"} and earned {earned} points.</Text>
       </View>
     );
   }
 
   return (
     <View>
-      <Text style={{ color: theme.fgMuted, fontSize: 12, fontWeight: "700", marginBottom: 4 }}>Card {index + 1} of {cards.length} · {CATEGORIES[card.category]}</Text>
+      <Text style={{ color: theme.fgMuted, fontSize: 12, fontWeight: "700", marginBottom: 4 }}>Card {index + 1} of {queue.length} · {CATEGORIES[card.category]}</Text>
       <Text style={{ color: theme.fgStrong, fontSize: 20, fontWeight: "800", marginBottom: 16 }}>{plainMath(card.question)}</Text>
       {!revealed ? (
         <Button title="Show answer" onPress={() => setRevealed(true)} />

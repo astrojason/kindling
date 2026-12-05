@@ -23,10 +23,10 @@ afterEach(async () => {
   await act(async () => root.unmount());
   vi.unstubAllGlobals();
 });
-const render = (props: Partial<Parameters<typeof DueNotes>[0]> = {}) => act(async () => root.render(createElement(DueNotes, { notes: [], error: null, now: NOW, ...props })));
+const render = (props: Partial<Parameters<typeof DueNotes>[0]> = {}) => act(async () => root.render(createElement(DueNotes, { due: [], error: null, now: NOW, ...props })));
 
-it("lists the notes that are due, earliest first, each linking to the note itself", async () => {
-  await render({ notes: [note("b", "Later today", 0), note("a", "Overdue", -2), note("c", "Tomorrow", 1)] });
+it("lists the notes it is given in order, each linking to the note itself", async () => {
+  await render({ due: [note("a", "Overdue", -2), note("b", "Later today", 0)] });
   const links = [...container.querySelectorAll("a")];
   expect(links.map((a) => a.getAttribute("href"))).toEqual(["/notes/a", "/notes/b"]);
   expect(links[0].textContent).toContain("Overdue");
@@ -36,12 +36,12 @@ it("lists the notes that are due, earliest first, each linking to the note itsel
 });
 
 it("uses the singular for one note", async () => {
-  await render({ notes: [note("a", "Overdue", -1)] });
+  await render({ due: [note("a", "Overdue", -1)] });
   expect(container.textContent).toContain("1 note to recall");
 });
 
-it("renders nothing when no note is due", async () => {
-  await render({ notes: [note("c", "Tomorrow", 1)] });
+it("renders nothing when there are none", async () => {
+  await render();
   expect(container.textContent).toBe("");
 });
 

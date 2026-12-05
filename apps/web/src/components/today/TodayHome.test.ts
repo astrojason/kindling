@@ -17,7 +17,7 @@ vi.mock("@/components/today/StatChips", () => ({ StatChips: () => null }));
 vi.mock("next/link", () => ({ default: ({ href, children, className }: { href: string; children: unknown; className?: string }) => createElement("a", { href, className }, children as never) }));
 
 const at = (days: number) => ({ toDate: () => new Date(Date.now() + days * 86_400_000) }) as unknown as Note["created_at"];
-const note = (id: string, title: string, due: number): Note => ({ id, title, tag: "physics", next_review_at: at(due) }) as unknown as Note;
+const note = (id: string, title: string, due: number): Note => ({ id, title, tag: "physics", created_at: at(-40), next_review_at: at(due), interval_days: 1, last_reviewed_at: null }) as unknown as Note;
 
 let container: HTMLElement;
 let root: Root;

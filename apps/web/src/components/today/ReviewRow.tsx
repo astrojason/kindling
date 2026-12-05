@@ -2,8 +2,8 @@ import Link from "next/link";
 import { reviewSummary } from "@random-knowledge/shared/review-summary";
 
 /** The Review row on Today: lesson cards and notes that are due, with a way into Review. */
-export function ReviewRow({ dueCards, totalCards, dueNotes, totalNotes }: { dueCards: number; totalCards: number; dueNotes: number; totalNotes: number }) {
-  const { count, hint } = reviewSummary({ dueCards, totalCards, dueNotes, totalNotes });
+export function ReviewRow({ dueCards, totalCards, dueNotes, totalNotes, limitReached }: { dueCards: number; totalCards: number; dueNotes: number; totalNotes: number; limitReached: boolean }) {
+  const { count, hint } = reviewSummary({ dueCards, totalCards, dueNotes, totalNotes, limitReached });
   return (
     <section aria-label="Review" className="flex items-center gap-4 rounded-md bg-surface p-5 shadow-sm">
       <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-accent-soft text-lg font-extrabold text-accent">{count}</span>

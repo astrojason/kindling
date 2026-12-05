@@ -1,5 +1,9 @@
 # TODO
 
+## Reviews
+
+- [ ] Try the 5-a-day review limit on a real account (web, and mobile after a new local `eas build`, including the icon badge)
+
 ## Lesson learning time
 
 - [ ] Time lessons with the shared study timer (as Notes and Explore do), web and mobile: today time is saved only when the quiz is finished, reopening a lesson from Today can restart its clock, and on web the first lesson's clock starts when Today loads

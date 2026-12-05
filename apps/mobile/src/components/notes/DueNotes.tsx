@@ -1,13 +1,12 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { Note } from "@random-knowledge/shared/notes";
-import { dueLabel, dueNotes } from "@random-knowledge/shared/notes-view";
+import { dueLabel } from "@random-knowledge/shared/notes-view";
 import { radius, useTheme } from "../../lib/theme";
 import { ErrorBox } from "../ErrorBox";
 
-/** The notes whose review has come round, each opening the note; nothing at all when none are due. */
-export function DueNotes({ notes, error, onOpen }: { notes: Note[]; error: string | null; onOpen: (id: string) => void }) {
+/** The notes picked for today's review, each opening the note; nothing at all when there are none. */
+export function DueNotes({ due, error, onOpen }: { due: Note[]; error: string | null; onOpen: (id: string) => void }) {
   const theme = useTheme();
-  const due = dueNotes(notes);
   if (error) return <ErrorBox message={error} />;
   if (due.length === 0) return null;
 

@@ -1,28 +1,29 @@
 import { useEffect, useRef } from "react";
 import { AppState } from "react-native";
 import * as Notifications from "expo-notifications";
-import { dueCards } from "@random-knowledge/shared/srs";
+import { dailyReview } from "@random-knowledge/shared/daily-review";
+import type { Note } from "@random-knowledge/shared/notes";
 import { getReviewCards } from "../lib/firestore";
 
 /**
- * Keeps the app icon badge equal to what's waiting: today's unfinished lesson, plus due notes and due review cards.
- * Notes and the lesson are live; cards are re-read from Firestore each time, so finishing a review on any tab
- * still leaves the right number when the app is closed. `dueNotes` is null until notes have loaded.
+ * Keeps the app icon badge equal to what's waiting: today's unfinished lesson, plus today's reviews (due notes and
+ * cards, up to the daily limit). Notes and the lesson are live; cards are re-read from Firestore each time, so
+ * finishing a review on any tab still leaves the right number when the app is closed. `notes` is null until loaded.
  */
-export function useAppBadge(uid: string, date: string, dueNotes: number | null, lessonPending: boolean): void {
-  const latest = useRef({ dueNotes, lessonPending });
+export function useAppBadge(uid: string, notes: Note[] | null, lessonPending: boolean): void {
+  const latest = useRef({ notes, lessonPending });
   useEffect(() => {
-    latest.current = { dueNotes, lessonPending };
+    latest.current = { notes, lessonPending };
   });
 
   useEffect(() => {
     let cancelled = false;
     async function sync() {
-      const { dueNotes: notes, lessonPending: lesson } = latest.current;
-      if (notes === null) return;
+      const { notes: loaded, lessonPending: lesson } = latest.current;
+      if (loaded === null) return;
       try {
-        const cards = await getReviewCards(uid);
-        if (!cancelled) await Notifications.setBadgeCountAsync(dueCards(cards, date).length + notes + (lesson ? 1 : 0));
+        const review = dailyReview({ cards: await getReviewCards(uid), notes: loaded });
+        if (!cancelled) await Notifications.setBadgeCountAsync(review.cards.length + review.notes.length + (lesson ? 1 : 0));
       } catch (err) {
         console.error("Failed to update the app badge:", err);
       }
@@ -35,5 +36,5 @@ export function useAppBadge(uid: string, date: string, dueNotes: number | null, 
       cancelled = true;
       subscription.remove();
     };
-  }, [uid, date, dueNotes, lessonPending]);
+  }, [uid, notes, lessonPending]);
 }

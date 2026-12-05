@@ -18,7 +18,7 @@ afterEach(async () => {
   await act(async () => root.unmount());
   vi.unstubAllGlobals();
 });
-const render = (props: Partial<Parameters<typeof ReviewRow>[0]>) => act(async () => root.render(createElement(ReviewRow, { dueCards: 0, totalCards: 0, dueNotes: 0, totalNotes: 0, ...props })));
+const render = (props: Partial<Parameters<typeof ReviewRow>[0]>) => act(async () => root.render(createElement(ReviewRow, { dueCards: 0, totalCards: 0, dueNotes: 0, totalNotes: 0, limitReached: false, ...props })));
 
 it("shows overdue notes as due and links to Review, even when no lesson card is due", async () => {
   await render({ totalCards: 4, dueCards: 0, totalNotes: 8, dueNotes: 3 });

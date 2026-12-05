@@ -19,13 +19,15 @@ const MAX_CARD_SECONDS = 120;
 
 /** Works through the due cards: think, show the answer, rate it. Each rating saves the card's new schedule and the points. */
 export function ReviewSession({ uid, today, cards, onFinished }: { uid: string; today: string; cards: ReviewCard[]; onFinished?: () => void }) {
+  // The day's picks can be recalculated while this is open, so the session keeps the ones it started with.
+  const [queue] = useState(cards);
   const [index, setIndex] = useState(0);
   const [revealed, setRevealed] = useState(false);
   const [saving, setSaving] = useState<ReviewRating | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [earned, setEarned] = useState(0);
   const shownAt = useRef(nowMs());
-  const card = cards[index];
+  const card = queue[index];
 
   async function rate(rating: ReviewRating) {
     setSaving(rating);
@@ -39,7 +41,7 @@ export function ReviewSession({ uid, today, cards, onFinished }: { uid: string; 
       setRevealed(false);
       shownAt.current = nowMs();
       setIndex(index + 1);
-      if (index + 1 >= cards.length) onFinished?.();
+      if (index + 1 >= queue.length) onFinished?.();
     } catch (err) {
       console.error("Failed to save the review rating:", err);
       setError(err instanceof Error ? err.message : "Could not save your rating.");
@@ -52,14 +54,14 @@ export function ReviewSession({ uid, today, cards, onFinished }: { uid: string; 
     return (
       <div className="py-10 text-center">
         <p className="mb-1 text-2xl font-extrabold text-fg-strong">All caught up</p>
-        <p role="status" className="text-sm text-fg-muted">You reviewed {cards.length} {cards.length === 1 ? "card" : "cards"} and earned {earned} points.</p>
+        <p role="status" className="text-sm text-fg-muted">You reviewed {queue.length} {queue.length === 1 ? "card" : "cards"} and earned {earned} points.</p>
       </div>
     );
   }
 
   return (
     <div>
-      <p className="mb-1 text-xs font-bold text-fg-muted">Card {index + 1} of {cards.length} · {CATEGORIES[card.category]}</p>
+      <p className="mb-1 text-xs font-bold text-fg-muted">Card {index + 1} of {queue.length} · {CATEGORIES[card.category]}</p>
       <p className="mb-4 text-xl font-extrabold text-fg-strong"><MathText text={card.question} /></p>
       {!revealed ? (
         <button type="button" onClick={() => setRevealed(true)} className="w-full rounded-button bg-accent py-3.5 text-base font-extrabold text-accent-fg">Show answer</button>
