@@ -131,6 +131,18 @@ describe("source-backed lesson generation", () => {
     await expect(f.generate()).rejects.toThrow(/math/i);
   });
 
+  it("rejects math whose backslashes were escaped twice, which would show as raw LaTeX", async () => {
+    const f = fixture();
+    f.draft.body[0] = String.raw`The frequency is \\(\\omega_0 = \\sqrt{k/m}\\) here.`;
+    await expect(f.generate()).rejects.toThrow(/math/i);
+  });
+
+  it("rejects citation markers written into the text, since the app adds its own source links", async () => {
+    const f = fixture();
+    f.draft.body[0] = "Water seeks its own level. ([1],[2])";
+    await expect(f.generate()).rejects.toThrow(/citation/i);
+  });
+
   it("asks for delimited math in the quiz, warm-up, diagram and games, not just the body", async () => {
     const f = fixture();
     await f.generate();

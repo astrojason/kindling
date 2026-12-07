@@ -25,6 +25,16 @@ const GREEK: Record<string, string> = {
   Gamma: "Γ", Delta: "Δ", Theta: "Θ", Lambda: "Λ", Pi: "Π", Phi: "Φ", Omega: "Ω",
 };
 
+/** Whether `text` has backslashes escaped twice (`\\\\(` for `\\(`), so the delimiters and commands would show as raw LaTeX. */
+export function hasDoubledBackslash(text: string): boolean {
+  return /\\\\[()[\]A-Za-z]/.test(text);
+}
+
+/** Whether `text` has a source marker like `[1]` written into it, which would repeat the app's own source links. Math and indexing like `a[1]` don't count. */
+export function hasCitationMarker(text: string): boolean {
+  return /(^|[\s(.,;:])\[[1-9]\d*\]/.test(text.replace(MATH_SPAN, ""));
+}
+
 /** Plain-text form of LaTeX in `text`, for read-aloud and for surfaces that can't render math. */
 export function plainMath(text: string): string {
   return text
