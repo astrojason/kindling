@@ -82,3 +82,24 @@ it("says so when there is nothing to read", async () => {
   await render("   ");
   expect(container.textContent).toContain("Nothing to read.");
 });
+
+const renderSaved = (saved: { loading: boolean; data: number | null; error: string | null }) =>
+  act(async () => root.render(createElement(SpeedReader, { text: "alpha beta", onClose: vi.fn(), saved })));
+
+it("starts at the saved speed", async () => {
+  await renderSaved({ loading: false, data: 450, error: null });
+  expect(container.textContent).toContain("450 WPM");
+});
+
+it("waits for the saved speed before it can play", async () => {
+  await renderSaved({ loading: true, data: null, error: null });
+  expect(container.textContent).toContain("Loading your speed");
+  await key(" ");
+  await advance(1000);
+  expect(word()).toBe("alpha");
+});
+
+it("says why when the saved speed could not be loaded", async () => {
+  await renderSaved({ loading: false, data: null, error: "permission denied" });
+  expect(container.querySelector("[role='alert']")?.textContent).toContain("permission denied");
+});

@@ -9,7 +9,7 @@ import { ErrorBox } from "../ErrorBox";
 import { Button, LinkText } from "../ui";
 import { MarkdownBody } from "./MarkdownBody";
 import { PastSessions } from "./PastSessions";
-import { SpeedReader } from "./SpeedReader";
+import { SavedSpeedReader } from "./SavedSpeedReader";
 import { StrengthBar } from "./StrengthBar";
 
 /** One reading stretch counts at most this long, so a note left open does not count as hours of study. */
@@ -82,7 +82,7 @@ export function NoteDetail({ uid, note, onBack, onEdit, onQuiz, onDeleted }: { u
 
   return (
     <View>
-      {speedReading && <SpeedReader text={note.what_it_said} onClose={() => setSpeedReading(false)} />}
+      {speedReading && <SavedSpeedReader uid={uid} text={note.what_it_said} onClose={() => setSpeedReading(false)} />}
       <LinkText title="← Notes" onPress={onBack} />
       <Text style={{ color: theme.accent, fontSize: 11, fontWeight: "800", letterSpacing: 0.5, marginTop: 14 }}>{note.tag.toUpperCase()}</Text>
       <Text style={[styles.title, { color: theme.fgStrong }]}>{note.title}</Text>

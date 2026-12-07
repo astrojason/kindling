@@ -1,20 +1,21 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { focalIndex, tokenize } from "@random-knowledge/shared/rsvp";
+import { DEFAULT_WPM, focalIndex, stepWpm, tokenize } from "@random-knowledge/shared/rsvp";
 
-const DEFAULT_WPM = 300;
-const MIN_WPM = 100;
-const MAX_WPM = 1000;
-const WPM_STEP = 25;
 const controlClass = "rounded-button border-2 border-border px-3 py-3 text-xs font-bold uppercase tracking-wide text-fg-muted hover:border-accent";
 
-/** Full-screen RSVP reader: one word at a time with the focal letter highlighted. Space plays, R restarts, Esc closes. */
-export function SpeedReader({ text, onClose }: { text: string; onClose: () => void }) {
+export type SavedSpeed = { loading: boolean; data: number | null; error: string | null };
+
+/** RSVP reader, full screen on a phone and a dialog over the faded app from `lg`: one word at a time with the focal letter highlighted. Space plays, R restarts, Esc closes. */
+export function SpeedReader({ text, onClose, saved }: { text: string; onClose: () => void; saved?: SavedSpeed }) {
   const words = useMemo(() => tokenize(text), [text]);
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const [wpm, setWpm] = useState(DEFAULT_WPM);
+  // The saved speed, until − or + changes it for this reading.
+  const [chosen, setChosen] = useState<number | null>(null);
+  const wpm = chosen ?? saved?.data ?? DEFAULT_WPM;
+  const loading = saved?.loading ?? false;
   const last = words.length - 1;
   // Reaching the last word stops playback without an effect having to switch `playing` off.
   const isPlaying = playing && index < last;
@@ -38,7 +39,7 @@ export function SpeedReader({ text, onClose }: { text: string; onClose: () => vo
   });
 
   function togglePlay() {
-    if (words.length === 0) return;
+    if (words.length === 0 || loading) return;
     if (isPlaying) {
       setPlaying(false);
       return;
@@ -57,11 +58,14 @@ export function SpeedReader({ text, onClose }: { text: string; onClose: () => vo
   const progress = last > 0 ? Math.round((index / last) * 100) : words.length ? 100 : 0;
 
   return (
-    <div role="dialog" aria-label="Speed reader" className="fixed inset-0 z-50 flex flex-col bg-bg">
+    <div className="fixed inset-0 z-50 flex lg:items-center lg:justify-center lg:bg-black/60 lg:p-8">
+    <div role="dialog" aria-modal="true" aria-label="Speed reader" className="flex h-full w-full flex-col bg-bg lg:h-[32rem] lg:max-h-full lg:max-w-3xl lg:rounded-md lg:shadow-lg">
       <div className="flex items-center justify-between px-5 pt-6 text-xs font-bold uppercase tracking-wide text-fg-muted">
-        <span>Reading at {wpm} WPM</span>
+        <span>{loading ? "Loading your speed…" : `Reading at ${wpm} WPM`}</span>
         <button type="button" onClick={onClose} aria-label="close" className="hover:text-fg">✕ close</button>
       </div>
+
+      {saved?.error && <pre role="alert" className="mx-5 mt-3 whitespace-pre-wrap rounded-sm bg-rust-soft p-3 text-xs text-rust select-all">Could not load your saved speed, so this is {DEFAULT_WPM} WPM: {saved.error}</pre>}
 
       <div className="flex flex-1 items-center justify-center px-5">
         {words.length === 0 ? (
@@ -80,14 +84,15 @@ export function SpeedReader({ text, onClose }: { text: string; onClose: () => vo
         <p className="mt-2 text-xs text-fg-muted">{progress}%</p>
         <div className="mt-5 flex items-center gap-3">
           <button type="button" onClick={restart} aria-label="restart" className={controlClass}>⏮</button>
-          <button type="button" onClick={togglePlay} aria-label={isPlaying ? "pause" : "play"} className="flex-1 rounded-button border-2 border-accent px-5 py-3 text-xs font-extrabold uppercase tracking-wide text-accent hover:bg-accent-soft md:flex-none">
+          <button type="button" onClick={togglePlay} disabled={loading} aria-label={isPlaying ? "pause" : "play"} className="flex-1 rounded-button border-2 border-accent px-5 py-3 text-xs font-extrabold uppercase tracking-wide text-accent hover:bg-accent-soft md:flex-none">
             {isPlaying ? "❚❚ pause" : "▶ play"}
           </button>
-          <button type="button" onClick={() => setWpm((w) => Math.max(MIN_WPM, w - WPM_STEP))} aria-label="slower" className={controlClass}>−</button>
-          <button type="button" onClick={() => setWpm((w) => Math.min(MAX_WPM, w + WPM_STEP))} aria-label="faster" className={controlClass}>+</button>
+          <button type="button" onClick={() => setChosen(stepWpm(wpm, -1))} aria-label="slower" className={controlClass}>−</button>
+          <button type="button" onClick={() => setChosen(stepWpm(wpm, 1))} aria-label="faster" className={controlClass}>+</button>
         </div>
         <p className="mt-3 text-xs text-fg-muted">Space = play/pause · R = restart · Esc = close</p>
       </div>
+    </div>
     </div>
   );
 }

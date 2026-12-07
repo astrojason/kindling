@@ -8,6 +8,8 @@ export const {
   setPushToken,
   getPreReviewEnabled,
   setPreReviewEnabled,
+  getSpeedReadWpm,
+  setSpeedReadWpm,
   getStats,
   addStats,
   setGoalMinutes,

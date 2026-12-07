@@ -11,7 +11,7 @@ import { decrementNoteCount, softDeleteNote } from "@/lib/notes-firestore";
 import { useStudyTimer } from "@/lib/useStudyTimer";
 import { MarkdownBody } from "./MarkdownBody";
 import { PastSessions } from "./PastSessions";
-import { SpeedReader } from "./SpeedReader";
+import { SavedSpeedReader } from "./SavedSpeedReader";
 import { StrengthBar } from "./StrengthBar";
 
 /** One reading stretch counts at most this long, so a note left open does not count as hours of study. */
@@ -82,7 +82,7 @@ export function NoteDetail({ uid, note }: { uid: string; note: Note }) {
 
   return (
     <article>
-      {speedReading && <SpeedReader text={note.what_it_said} onClose={() => setSpeedReading(false)} />}
+      {speedReading && <SavedSpeedReader uid={uid} text={note.what_it_said} onClose={() => setSpeedReading(false)} />}
 
       <Link href="/notes" className="text-xs font-bold text-fg-muted hover:text-fg">← Notes</Link>
       <p className="mt-3 text-[11px] font-extrabold uppercase tracking-wide text-accent">{note.tag}</p>

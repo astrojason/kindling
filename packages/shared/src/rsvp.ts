@@ -1,3 +1,13 @@
+export const DEFAULT_WPM = 300;
+export const MIN_WPM = 100;
+export const MAX_WPM = 1000;
+export const WPM_STEP = 25;
+
+/** `wpm` moved by `steps` notches, kept within the reader's range. */
+export function stepWpm(wpm: number, steps: number): number {
+  return Math.min(MAX_WPM, Math.max(MIN_WPM, wpm + steps * WPM_STEP));
+}
+
 /** Split markdown-ish text into plain words for RSVP display. */
 export function tokenize(text: string): string[] {
   return text

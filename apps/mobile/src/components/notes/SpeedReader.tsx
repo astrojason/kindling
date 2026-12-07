@@ -1,20 +1,22 @@
 import { useEffect, useMemo, useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
-import { focalIndex, tokenize } from "@random-knowledge/shared/rsvp";
+import { DEFAULT_WPM, focalIndex, stepWpm, tokenize } from "@random-knowledge/shared/rsvp";
 import { radius, useTheme } from "../../lib/theme";
+import { ErrorBox } from "../ErrorBox";
 
-const DEFAULT_WPM = 300;
-const MIN_WPM = 100;
-const MAX_WPM = 1000;
-const WPM_STEP = 25;
+
+export type SavedSpeed = { loading: boolean; data: number | null; error: string | null };
 
 /** Full-screen RSVP reader: one word at a time with the focal letter highlighted. */
-export function SpeedReader({ text, onClose }: { text: string; onClose: () => void }) {
+export function SpeedReader({ text, onClose, saved }: { text: string; onClose: () => void; saved?: SavedSpeed }) {
   const theme = useTheme();
   const words = useMemo(() => tokenize(text), [text]);
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const [wpm, setWpm] = useState(DEFAULT_WPM);
+  // The saved speed, until − or + changes it for this reading.
+  const [chosen, setChosen] = useState<number | null>(null);
+  const wpm = chosen ?? saved?.data ?? DEFAULT_WPM;
+  const loading = saved?.loading ?? false;
   const last = words.length - 1;
   // Reaching the last word stops playback without an effect having to switch `playing` off.
   const isPlaying = playing && index < last;
@@ -26,7 +28,7 @@ export function SpeedReader({ text, onClose }: { text: string; onClose: () => vo
   }, [isPlaying, index, wpm]);
 
   function togglePlay() {
-    if (words.length === 0) return;
+    if (words.length === 0 || loading) return;
     if (isPlaying) {
       setPlaying(false);
       return;
@@ -44,11 +46,13 @@ export function SpeedReader({ text, onClose }: { text: string; onClose: () => vo
     <Modal visible animationType="fade" onRequestClose={onClose}>
       <View style={[styles.screen, { backgroundColor: theme.bg }]}>
         <View style={styles.top}>
-          <Text style={{ color: theme.fgMuted, fontSize: 12, fontWeight: "700" }}>Reading at {wpm} WPM</Text>
+          <Text style={{ color: theme.fgMuted, fontSize: 12, fontWeight: "700" }}>{loading ? "Loading your speed…" : `Reading at ${wpm} WPM`}</Text>
           <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} hitSlop={12}>
             <Text style={{ color: theme.fgMuted, fontSize: 14, fontWeight: "700" }}>✕ Close</Text>
           </Pressable>
         </View>
+
+        {saved?.error && <ErrorBox message={`Could not load your saved speed, so this is ${DEFAULT_WPM} WPM: ${saved.error}`} />}
 
         <View style={styles.center}>
           {words.length === 0 ? (
@@ -71,13 +75,13 @@ export function SpeedReader({ text, onClose }: { text: string; onClose: () => vo
             <Pressable accessibilityRole="button" accessibilityLabel="Restart" onPress={() => { setIndex(0); setPlaying(false); }} style={control}>
               <Text style={{ color: theme.fgMuted }}>⏮</Text>
             </Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel={isPlaying ? "Pause" : "Play"} onPress={togglePlay} style={[styles.control, styles.play, { borderColor: theme.accent }]}>
+            <Pressable accessibilityRole="button" accessibilityLabel={isPlaying ? "Pause" : "Play"} onPress={togglePlay} disabled={loading} style={[styles.control, styles.play, { borderColor: theme.accent }]}>
               <Text style={{ color: theme.accent, fontWeight: "800" }}>{isPlaying ? "❚❚ Pause" : "▶ Play"}</Text>
             </Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel="Slower" onPress={() => setWpm((w) => Math.max(MIN_WPM, w - WPM_STEP))} style={control}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Slower" onPress={() => setChosen(stepWpm(wpm, -1))} style={control}>
               <Text style={{ color: theme.fgMuted }}>−</Text>
             </Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel="Faster" onPress={() => setWpm((w) => Math.min(MAX_WPM, w + WPM_STEP))} style={control}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Faster" onPress={() => setChosen(stepWpm(wpm, 1))} style={control}>
               <Text style={{ color: theme.fgMuted }}>+</Text>
             </Pressable>
           </View>

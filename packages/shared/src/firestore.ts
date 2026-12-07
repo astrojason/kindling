@@ -1,4 +1,5 @@
 import type { Firestore } from "firebase/firestore";
+import { DEFAULT_WPM } from "./rsvp";
 import { collection, deleteDoc, doc, getDoc, getDocs, increment, limit, orderBy, query, runTransaction, setDoc, startAfter, updateDoc } from "firebase/firestore";
 import { CATEGORY_KEYS, defaultWeights, type CategoryKey, type Weights } from "./categories";
 import type { AccessRequest } from "./auth-guard";
@@ -47,6 +48,16 @@ export function createFirestoreApi(db: Firestore) {
 
   async function setPreReviewEnabled(uid: string, enabled: boolean): Promise<void> {
     await setDoc(doc(db, "users", uid, "meta", "settings"), { preReview: enabled }, { merge: true });
+  }
+
+  /** The speed the speed reader starts at, in words per minute. */
+  async function getSpeedReadWpm(uid: string): Promise<number> {
+    const snap = await getDoc(doc(db, "users", uid, "meta", "settings"));
+    return (snap.exists() ? (snap.data().speedReadWpm as number | undefined) : undefined) ?? DEFAULT_WPM;
+  }
+
+  async function setSpeedReadWpm(uid: string, wpm: number): Promise<void> {
+    await setDoc(doc(db, "users", uid, "meta", "settings"), { speedReadWpm: wpm }, { merge: true });
   }
 
   /** Points, learning time per day and the daily goal. New users start at zero with the default goal. */
@@ -340,6 +351,8 @@ export function createFirestoreApi(db: Firestore) {
     setPushToken,
     getPreReviewEnabled,
     setPreReviewEnabled,
+    getSpeedReadWpm,
+    setSpeedReadWpm,
     getStats,
     addStats,
     setGoalMinutes,

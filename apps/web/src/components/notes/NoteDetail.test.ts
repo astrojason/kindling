@@ -16,7 +16,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 vi.mock("next/link", () => ({ default: ({ href, children, className }: { href: string; children: unknown; className?: string }) => createElement("a", { href, className }, children as never) }));
 vi.mock("@/components/Toast", () => ({ useToast: () => toast }));
 vi.mock("@/lib/clock", () => ({ nowMs: vi.fn() }));
-vi.mock("@/lib/firestore", () => ({ addStats: vi.fn() }));
+vi.mock("@/lib/firestore", () => ({ addStats: vi.fn(), getSpeedReadWpm: vi.fn(async () => 300) }));
 vi.mock("@/lib/notes-firestore", () => ({ softDeleteNote: vi.fn(), decrementNoteCount: vi.fn(), getCompletedSessions: vi.fn() }));
 
 const at = (days: number) => ({ toDate: () => new Date(Date.now() + days * 86_400_000) }) as unknown as Note["created_at"];

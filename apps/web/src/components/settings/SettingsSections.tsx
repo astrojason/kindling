@@ -4,6 +4,7 @@ import { ResetDataLink } from "@/components/profile/ResetDataLink";
 import { CategorySettings } from "@/components/settings/CategorySettings";
 import { DiscoverSettings } from "@/components/settings/DiscoverSettings";
 import { PreReviewSetting } from "@/components/settings/PreReviewSetting";
+import { SpeedReadSetting } from "@/components/settings/SpeedReadSetting";
 import { PANEL } from "@/components/share/PageFrame";
 
 /** The settings under the profile: pre-review beside Discover from `lg`, every category across the page below, then "Reset my data", centred. */
@@ -14,6 +15,7 @@ export function SettingsSections({ uid, onReset }: { uid: string; onReset: () =>
       <div className="lg:grid lg:grid-cols-2 lg:items-stretch lg:border-b lg:border-border">
         <div className={PANEL}>
           <PreReviewSetting uid={uid} />
+          <SpeedReadSetting uid={uid} />
         </div>
         <div className={`mt-6 lg:mt-0 ${PANEL}`}>
           <DiscoverSettings uid={uid} />

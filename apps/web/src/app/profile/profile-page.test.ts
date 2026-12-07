@@ -3,12 +3,12 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { getPreReviewEnabled, getSelectedCategories, getStats, getStreak, setPreReviewEnabled } from "@/lib/firestore";
+import { getPreReviewEnabled, getSelectedCategories, getStats, getSpeedReadWpm, getStreak, setPreReviewEnabled, setSpeedReadWpm } from "@/lib/firestore";
 import { getNoteSettings } from "@/lib/notes-firestore";
 import { ToastProvider } from "@/components/Toast";
 import ProfilePage from "./page";
 
-vi.mock("@/lib/firestore", () => ({ getPreReviewEnabled: vi.fn(), setPreReviewEnabled: vi.fn(), getSelectedCategories: vi.fn(), setSelectedCategories: vi.fn(), getStats: vi.fn(), getStreak: vi.fn(), setGoalMinutes: vi.fn(), resetAllUserData: vi.fn() }));
+vi.mock("@/lib/firestore", () => ({ getPreReviewEnabled: vi.fn(), setPreReviewEnabled: vi.fn(), getSelectedCategories: vi.fn(), setSelectedCategories: vi.fn(), getStats: vi.fn(), getStreak: vi.fn(), setGoalMinutes: vi.fn(), resetAllUserData: vi.fn(), getSpeedReadWpm: vi.fn(), setSpeedReadWpm: vi.fn() }));
 vi.mock("@/components/nav/TabBar", () => ({ TabBar: () => null }));
 vi.mock("@/lib/notes-firestore", () => ({ getNoteSettings: vi.fn(), updateNoteSettings: vi.fn() }));
 vi.mock("@/lib/auth-context", () => ({ useAuth: () => ({ user: { uid: "reader", displayName: "Reader" }, claims: {} }) }));
@@ -23,6 +23,8 @@ let root: Root;
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.mocked(getPreReviewEnabled).mockResolvedValue(false);
+  vi.mocked(getSpeedReadWpm).mockResolvedValue(300);
+  vi.mocked(setSpeedReadWpm).mockResolvedValue(undefined);
   vi.mocked(setPreReviewEnabled).mockResolvedValue(undefined);
   vi.mocked(getSelectedCategories).mockResolvedValue(null);
   vi.mocked(getStats).mockResolvedValue({ xp: 120, goalMinutes: 15 } as never);
@@ -96,4 +98,16 @@ it("shows the profile with the settings underneath, and Reset my data", async ()
   expect(text).toContain("Personal best");
   expect(text.indexOf("Personal best")).toBeLessThan(text.indexOf("Categories"));
   expect([...container.querySelectorAll("button")].some((b) => b.textContent === "Reset my data")).toBe(true);
+});
+
+it("shows the saved reading speed and saves a new one", async () => {
+  vi.mocked(getSpeedReadWpm).mockResolvedValue(450);
+  await render();
+  const select = container.querySelector("select[aria-label='Speed reading speed']") as HTMLSelectElement;
+  expect(select.value).toBe("450");
+  await act(async () => {
+    select.value = "525";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(setSpeedReadWpm).toHaveBeenCalledWith("reader", 525);
 });

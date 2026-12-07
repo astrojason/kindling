@@ -17,6 +17,8 @@ export const {
   setSelectedCategories,
   getPreReviewEnabled,
   setPreReviewEnabled,
+  getSpeedReadWpm,
+  setSpeedReadWpm,
   getHistory,
   appendHistory,
   getLesson,
