@@ -100,14 +100,54 @@ it("shows the profile with the settings underneath, and Reset my data", async ()
   expect([...container.querySelectorAll("button")].some((b) => b.textContent === "Reset my data")).toBe(true);
 });
 
-it("shows the saved reading speed and saves a new one", async () => {
+const slider = () => container.querySelector("input[type='range'][aria-label='Speed reading speed']") as HTMLInputElement;
+/** Moves the slider the way a browser does: `input` while dragging, `change` once let go. */
+const drag = (value: string, release: boolean) => act(async () => {
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(slider(), value);
+  slider().dispatchEvent(new Event("input", { bubbles: true }));
+  if (release) slider().dispatchEvent(new Event("change", { bubbles: true }));
+});
+
+it("shows the reading speed on a slider while dragging, and saves only once let go", async () => {
   vi.mocked(getSpeedReadWpm).mockResolvedValue(450);
   await render();
-  const select = container.querySelector("select[aria-label='Speed reading speed']") as HTMLSelectElement;
-  expect(select.value).toBe("450");
-  await act(async () => {
-    select.value = "525";
-    select.dispatchEvent(new Event("change", { bubbles: true }));
-  });
+  expect(slider().value).toBe("450");
+  await drag("500", false);
+  expect((container.querySelector("input[type='number']") as HTMLInputElement).value).toBe("500");
+  expect(setSpeedReadWpm).not.toHaveBeenCalled();
+  await drag("525", true);
+  expect(setSpeedReadWpm).toHaveBeenCalledTimes(1);
   expect(setSpeedReadWpm).toHaveBeenCalledWith("reader", 525);
+});
+
+it("puts the slider back and shows the error when the speed cannot be saved", async () => {
+  vi.mocked(setSpeedReadWpm).mockRejectedValue(new Error("Missing permissions"));
+  await render();
+  await drag("600", true);
+  expect(slider().value).toBe("300");
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain("Missing permissions");
+});
+
+const box = () => container.querySelector("input[type='number'][aria-label='Words per minute']") as HTMLInputElement;
+const type = (value: string) => act(async () => {
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(box(), value);
+  box().dispatchEvent(new Event("input", { bubbles: true }));
+});
+const leave = () => act(async () => { box().dispatchEvent(new FocusEvent("focusout", { bubbles: true })); });
+
+it("saves an exact speed typed in the number box, and moves the slider to it", async () => {
+  await render();
+  await type("437");
+  expect(setSpeedReadWpm).not.toHaveBeenCalled();
+  await leave();
+  expect(setSpeedReadWpm).toHaveBeenCalledWith("reader", 437);
+  expect(slider().value).toBe("437");
+});
+
+it("refuses a typed speed outside the range and says what is allowed", async () => {
+  await render();
+  await type("50");
+  await leave();
+  expect(setSpeedReadWpm).not.toHaveBeenCalled();
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain("from 100 to 1000");
 });
