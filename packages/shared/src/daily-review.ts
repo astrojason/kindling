@@ -57,20 +57,37 @@ function interleave(ranked: Candidate[]): Candidate[] {
 }
 
 /**
- * Today's reviews: at most `DAILY_REVIEW_LIMIT` of what is due, less whatever has already been reviewed today.
+ * Fills `slots` from notes and cards, always from whichever has had fewer today (`done` plus picked so far;
+ * a tie goes to notes), so the larger backlog can't crowd out the other.
+ */
+function share(notes: Candidate[], cards: Candidate[], done: { notes: number; cards: number }, slots: number): Candidate[] {
+  const chosen: Candidate[] = [];
+  let n = 0;
+  let c = 0;
+  while (chosen.length < slots && (n < notes.length || c < cards.length)) {
+    const takeNote = n < notes.length && (c >= cards.length || done.notes + n <= done.cards + c);
+    chosen.push(takeNote ? notes[n++] : cards[c++]);
+  }
+  return chosen;
+}
+
+/**
+ * Today's reviews: at most `DAILY_REVIEW_LIMIT` of what is due, less whatever has already been reviewed today,
+ * shared between lesson cards and notes.
  * The rest stays due and competes again tomorrow.
  */
 export function dailyReview({ cards, notes, now = new Date(), timeZone }: { cards: ReviewCard[]; notes: Note[]; now?: Date; timeZone?: string }): { cards: ReviewCard[]; notes: Note[]; limitReached: boolean } {
   const day = (date: Date) => todayStr(timeZone, date);
   const today = day(now);
-  const done = cards.filter((c) => c.reviewedOn === today).length + notes.filter((n) => n.last_reviewed_at && day(n.last_reviewed_at.toDate()) === today).length;
-  const slots = Math.max(DAILY_REVIEW_LIMIT - done, 0);
+  const done = {
+    cards: cards.filter((c) => c.reviewedOn === today).length,
+    notes: notes.filter((n) => n.last_reviewed_at && day(n.last_reviewed_at.toDate()) === today).length,
+  };
+  const slots = Math.max(DAILY_REVIEW_LIMIT - done.cards - done.notes, 0);
 
-  const candidates = [
-    ...dueCards(cards, today).map((card) => candidate(card.id, `lesson:${card.lessonDate}`, baseDate(card.lessonDate), card.due, BOX_DAYS[card.box], today, { card })),
-    ...dueNotes(notes, now).map((note) => candidate(note.id, `note:${note.id}`, day(note.created_at.toDate()), day(note.next_review_at.toDate()), note.interval_days, today, { note })),
-  ];
-  const chosen = interleave(rank(candidates)).slice(0, slots);
+  const cardCandidates = dueCards(cards, today).map((card) => candidate(card.id, `lesson:${card.lessonDate}`, baseDate(card.lessonDate), card.due, BOX_DAYS[card.box], today, { card }));
+  const noteCandidates = dueNotes(notes, now).map((note) => candidate(note.id, `note:${note.id}`, day(note.created_at.toDate()), day(note.next_review_at.toDate()), note.interval_days, today, { note }));
+  const chosen = share(interleave(rank(noteCandidates)), interleave(rank(cardCandidates)), done, slots);
 
   return {
     cards: chosen.flatMap((c) => ("card" in c.item ? [c.item.card] : [])),

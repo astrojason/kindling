@@ -30,6 +30,23 @@ describe("dailyReview", () => {
     expect(result.limitReached).toBe(false);
   });
 
+  it("shares the five between notes and cards, so a card backlog can't crowd notes out", () => {
+    const cards = [1, 3, 7, 14, 30].map((n) => card(`c${n}`, { lessonDate: ago(n), due: TODAY }));
+    const result = pick(cards, [note("n1"), note("n2"), note("n3")]);
+    expect([result.notes.length, result.cards.length]).toEqual([3, 2]);
+  });
+
+  it("gives one kind the slots the other can't fill", () => {
+    const result = pick(backlog(20), [note("n1")]);
+    expect([result.notes.length, result.cards.length]).toEqual([1, 4]);
+  });
+
+  it("keeps the shares even across the day, counting what was already reviewed", () => {
+    const reviewed = ["d1", "d2"].map((id) => note(id, { last_reviewed_at: stamp(TODAY), next_review_at: stamp(addDays(TODAY, 6)) }));
+    const result = pick(backlog(20), [...reviewed, note("n1"), note("n2")]);
+    expect([result.notes.length, result.cards.length]).toEqual([1, 2]);
+  });
+
   it("counts what was already reviewed today against the five", () => {
     const done = [card("d1", { reviewedOn: TODAY, due: addDays(TODAY, 3) }), card("d2", { reviewedOn: TODAY, due: addDays(TODAY, 3) })];
     const reviewedNote = note("dn", { last_reviewed_at: stamp(TODAY), next_review_at: stamp(addDays(TODAY, 6)) });
