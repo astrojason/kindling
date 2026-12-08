@@ -29,7 +29,7 @@ export function PlanList({ plan, currentKey }: { plan: PlanItem[]; currentKey: s
           );
           const row = "flex items-center gap-2.5 border-b border-border px-1 py-2.5 text-sm font-bold";
           return (
-            <li key={item.key}>
+            <li key={item.key} className="odd:bg-gray-500/10 transition-colors">
               {item.status === "ready" && !current ? (
                 <Link href={lessonHref(item.key)} className={`${row} text-fg-strong hover:bg-accent-soft`}>{inner}</Link>
               ) : (
