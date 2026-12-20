@@ -1,3 +1,6 @@
+import { estimateMinutes } from "./lesson-time";
+import type { HistoryEntry, Lesson } from "./types";
+
 /** Most lessons prepared for one day, however large the daily goal. */
 export const MAX_PLAN_LESSONS = 5;
 
@@ -31,4 +34,27 @@ export interface PlanItem {
   category?: import("./categories").CategoryKey;
   minutes?: number;
   error?: string;
+}
+
+/** Once the daily goal is met no new lesson is prepared: drop the plan entries still waiting and keep those already made. */
+export function keepReady(items: PlanItem[]): PlanItem[] {
+  return items.filter((item) => item.status === "ready");
+}
+
+export function planItem(slot: number, key: string, lesson: Lesson, done: boolean): PlanItem {
+  return { slot, key, status: "ready", done, title: lesson.title, category: lesson.category, minutes: estimateMinutes(lesson) };
+}
+
+/** The plan with `needed` slots: waiting entries past that are dropped, ready ones are kept, missing ones are queued. */
+export function withSlots(items: PlanItem[], today: string, needed: number): PlanItem[] {
+  const queued = Array.from({ length: needed }, (_, i) => i + 1)
+    .filter((slot) => !items.some((item) => item.slot === slot))
+    .map((slot): PlanItem => ({ slot, key: slotKey(today, slot), status: "queued", done: false }));
+  return [...items.filter((item) => item.slot <= needed || item.status === "ready"), ...queued].sort((a, b) => a.slot - b.slot);
+}
+
+/** History as of now: a freshly generated first lesson was just appended to it, a saved one already was. */
+export function updatedHistory(history: HistoryEntry[], lesson: Lesson, saved: Lesson | null, today: string): HistoryEntry[] {
+  if (saved || history.some((entry) => entry.date === today)) return history;
+  return [...history, { date: today, category: lesson.category, title: lesson.title }].slice(-60);
 }
