@@ -38,7 +38,7 @@ Decisions: name **Kindling** (spark motif; domain `kindling.astrojason.com`), br
 ## Fallow findings (code health)
 
 - [ ] Duplication, 14% (65 clone groups), nearly all mobile vs web copies: move the platform-free logic of `useDailyLesson` (4 blocks, 23-107 lines), `QuizSession`, `useAccessStatus`, `auth-context`, `ReviewSession`, `PairsGame`, `DraftFromArticle`, `SpeedReader` and `ArticleCard` into `packages/shared`. The two `useDailyLesson` copies have already drifted (mobile has `refreshPlan` and push-token registration; web throws when saving a weight fails and syncs the app badge), so decide the intended behavior first. The mobile app has no test runner, so each extraction needs a device check
-- [ ] Complexity (web DailyLesson, Today home and desktop Today are split; what remains): `TodayHome` and `DailyLessonScreen` on mobile (cognitive 48 and 27), mobile `TabletToday`, web `TodayHome` (20/19) and `DesktopHero` (17/17), the cron `generate-daily-lesson` POST (cognitive 32), web `QuizSession` (38), `ArticleCard`; `apps/web/src/lib/firebase-admin.ts` has 32 dependents and is the top refactor target (`npx fallow health --targets`)
+- [ ] Complexity, what remains (all moderate now, worst first): mobile `ReviewScreen` (23/22), `DailyLessonScreen` (22/27), `TabletHero` (19/19), mobile `QuizSession` (cognitive 34), `ArticleCard`, `ProfileScreen`, `MainScreen`, `DiscoverFeed`; web `TodayHome`, `DesktopHero`, `DesktopLesson`; `apps/web/src/lib/firebase-admin.ts` has 32 dependents (`npx fallow health --targets`). Mobile has no test runner, so each split is checked by typecheck, lint and a Metro export only
 
 ## Follow-up
 
