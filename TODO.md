@@ -35,6 +35,11 @@ Decisions: name **Kindling** (spark motif; domain `kindling.astrojason.com`), br
 - [ ] Daily plan: the app now prepares enough lessons for the daily goal (goal ÷ ~4 min per lesson, capped at 5; extras are stored as `date~2`, `date~3`… and generated on demand one after another when the app opens). Check on a real account that a 15 minute goal yields about 4 lessons, that they show up in history/Explore, and watch OpenAI token use: it multiplies per user (`DAILY_TOKEN_LIMIT` errors show on the lesson that hit it). Consider generating extras in the nightly cron too so they are ready when the app opens
 - [ ] Mobile Explore and Review: finish matching the web. DONE: Explore shows the articles feed when `GET /api/explore` says there is an articles account. STILL NEEDED: without one, show the lessons generated for other people (`GET /api/explore/lessons/[id]`, an opaque id, never the account id) instead of your own past lessons, hide the tab when there is neither, and move previous and saved lessons to Review
 
+## Fallow findings (code health)
+
+- [ ] Duplication, 14% (65 clone groups), nearly all mobile vs web copies: move the platform-free logic of `useDailyLesson` (4 blocks, 23-107 lines), `QuizSession`, `useAccessStatus`, `auth-context`, `ReviewSession`, `PairsGame`, `DraftFromArticle`, `SpeedReader` and `ArticleCard` into `packages/shared`. The two `useDailyLesson` copies have already drifted (mobile has `refreshPlan` and push-token registration; web throws when saving a weight fails and syncs the app badge), so decide the intended behavior first. The mobile app has no test runner, so each extraction needs a device check
+- [ ] Complexity: split `TodayHome` (mobile, cognitive 48), `TabletToday`, web `DailyLesson`, web `TodayHome`, `ReviewScreen`, `DesktopToday`; `apps/web/src/lib/firebase-admin.ts` has 32 dependents and is the top refactor target (`npx fallow health --targets`)
+
 ## Follow-up
 
 - [ ] Intermittent test failure: `apps/web/src/app/admin/access-page.test.ts` "shows the error, and no toast, when a change fails" failed once in a full run, then passed in 4 more; find the cause
