@@ -1,14 +1,8 @@
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { CATEGORIES } from "@random-knowledge/shared/categories";
-import type { PlanItem } from "@random-knowledge/shared/lesson-plan";
+import { planRowStatus, type PlanItem } from "@random-knowledge/shared/lesson-plan";
 import { radius, useTheme } from "../../lib/theme";
 import { ErrorBox } from "../ErrorBox";
-
-function rowStatus(item: PlanItem): string {
-  if (item.status === "ready") return item.done ? "Done" : `${item.minutes} min`;
-  if (item.status === "error") return "Failed";
-  return item.status === "generating" ? "Preparing…" : "Queued";
-}
 
 /** Today's plan as a hero card: each lesson, a retry when preparing failed, and the start button. */
 export function PlanHero({ plan, onOpen, onRetry, onStart }: { plan: PlanItem[]; onOpen: (key: string) => void; onRetry: () => void; onStart: () => void }) {
@@ -43,7 +37,7 @@ export function PlanHero({ plan, onOpen, onRetry, onStart }: { plan: PlanItem[];
                 </Text>
               </View>
               {item.status === "generating" && <ActivityIndicator color={theme.accent} />}
-              <Text style={{ color: theme.fgMuted, fontSize: 12, fontWeight: "600" }}>{rowStatus(item)}</Text>
+              <Text style={{ color: theme.fgMuted, fontSize: 12, fontWeight: "600" }}>{planRowStatus(item)}</Text>
             </Pressable>
             {item.error && <ErrorBox message={item.error} />}
           </View>

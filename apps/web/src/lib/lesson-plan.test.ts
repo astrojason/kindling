@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { baseDate, keepReady, lessonsNeeded, MAX_PLAN_LESSONS, planItem, slotKey, slotOf, updatedHistory, withSlots, type PlanItem } from "@random-knowledge/shared/lesson-plan";
+import { baseDate, keepReady, lessonsNeeded, MAX_PLAN_LESSONS, planItem, planRowStatus, slotKey, slotOf, updatedHistory, withSlots, type PlanItem } from "@random-knowledge/shared/lesson-plan";
 import { formatDateLabel } from "./date";
 import { newReviewCards } from "./srs";
 import type { Lesson } from "./types";
@@ -51,5 +51,16 @@ describe("plan helpers shared by the web and mobile Today hooks", () => {
     expect(updatedHistory([entry], lesson, null, "2026-12-01")).toHaveLength(2);
     expect(updatedHistory([entry], lesson, lesson, "2026-12-01")).toHaveLength(1);
     expect(updatedHistory(Array(60).fill(entry), lesson, null, "2026-12-01")).toHaveLength(60);
+  });
+});
+
+describe("planRowStatus", () => {
+  const base = { slot: 1, key: "k", done: false } as const;
+  it("names each state of a plan lesson", () => {
+    expect(planRowStatus({ ...base, status: "ready", minutes: 4 })).toBe("4 min");
+    expect(planRowStatus({ ...base, status: "ready", done: true })).toBe("Done");
+    expect(planRowStatus({ ...base, status: "error" })).toBe("Failed");
+    expect(planRowStatus({ ...base, status: "generating" })).toBe("Preparing…");
+    expect(planRowStatus({ ...base, status: "queued" })).toBe("Queued");
   });
 });

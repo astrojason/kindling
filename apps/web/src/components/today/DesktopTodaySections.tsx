@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { CATEGORIES } from "@/lib/categories";
 import { formatDateLabel } from "@/lib/date";
-import type { PlanItem } from "@/lib/lesson-plan";
+import { planRowStatus, type PlanItem } from "@/lib/lesson-plan";
 import type { Note } from "@random-knowledge/shared/notes";
 import { dueDateLabel, dueLabel } from "@random-knowledge/shared/notes-view";
 import type { StatsData } from "@/lib/types";
@@ -10,12 +10,6 @@ import { SignOutButton } from "@/components/nav/SignOutButton";
 
 const WEEKDAY_LETTERS = ["M", "T", "W", "T", "F", "S", "S"];
 const label = "text-xs font-black tracking-[0.1em] text-fg-muted";
-
-function rowStatus(item: PlanItem): string {
-  if (item.status === "ready") return item.done ? "Done" : `${item.minutes} min`;
-  if (item.status === "error") return "Failed";
-  return item.status === "generating" ? "Preparing…" : "Queued";
-}
 
 function NoteRow({ note, now, due }: { note: Note; now: Date; due: boolean }) {
   return (
@@ -105,7 +99,7 @@ export function DesktopPlanStrip({ plan, next, onOpen }: { plan: PlanItem[]; nex
         <button key={item.key} type="button" disabled={!openable} onClick={() => onOpen(item.key)} className={`flex flex-col gap-1.5 border-r border-border px-12 pb-[26px] pt-6 text-left ${isNext ? "bg-accent-soft" : ""} ${openable ? "cursor-pointer hover:bg-accent-soft" : "cursor-default"}`}>
           <span className="flex justify-between text-[13px] font-black">
             <span className="text-accent">0{item.slot} · {item.category ? CATEGORIES[item.category] : `Lesson ${item.slot}`}</span>
-            <span className={item.done ? "text-success" : item.status === "error" ? "text-rust" : isNext ? "text-accent" : "text-fg-muted"}>{rowStatus(item)}</span>
+            <span className={item.done ? "text-success" : item.status === "error" ? "text-rust" : isNext ? "text-accent" : "text-fg-muted"}>{planRowStatus(item)}</span>
           </span>
           <span className={`text-[19px] font-extrabold leading-tight ${item.done || item.status !== "ready" ? "text-fg-muted" : "text-fg-strong"}`}>
             {item.title ?? (item.status === "error" ? "Could not prepare this lesson" : "Getting this lesson ready")}

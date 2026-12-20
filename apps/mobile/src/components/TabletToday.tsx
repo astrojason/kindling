@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-na
 import { SymbolView } from "expo-symbols";
 import { CATEGORIES } from "@random-knowledge/shared/categories";
 import { formatDateLabel } from "@random-knowledge/shared/date";
-import type { PlanItem } from "@random-knowledge/shared/lesson-plan";
+import { planRowStatus, type PlanItem } from "@random-knowledge/shared/lesson-plan";
 import type { Note } from "@random-knowledge/shared/notes";
 import { dueDateLabel, dueLabel } from "@random-knowledge/shared/notes-view";
 import type { StatsData } from "@random-knowledge/shared/types";
@@ -11,12 +11,6 @@ import { radius, useTheme } from "../lib/theme";
 import { ErrorBox } from "./ErrorBox";
 
 const WEEKDAY_LETTERS = ["M", "T", "W", "T", "F", "S", "S"];
-
-function rowStatus(item: PlanItem): string {
-  if (item.status === "ready") return item.done ? "Done" : `${item.minutes} min`;
-  if (item.status === "error") return "Failed";
-  return item.status === "generating" ? "Preparing…" : "Queued";
-}
 
 /**
  * The Today screen on a tablet: a header bar, the next lesson as a full-width hero beside the daily goal, today's plan
@@ -126,7 +120,7 @@ export function TabletToday({
             <Pressable key={item.key} accessibilityRole="button" disabled={!openable} onPress={() => onOpen(item.key)} style={[styles.planCell, { borderColor: theme.border, backgroundColor: isNext ? theme.accentSoft : "transparent" }]}>
               <View style={[styles.row, { justifyContent: "space-between" }]}>
                 <Text style={{ color: theme.accent, fontSize: 13, fontWeight: "900" }}>0{item.slot} · {item.category ? CATEGORIES[item.category] : `Lesson ${item.slot}`}</Text>
-                <Text style={{ color: item.done ? theme.success : item.status === "error" ? theme.rust : isNext ? theme.accent : theme.fgMuted, fontSize: 13, fontWeight: "900" }}>{rowStatus(item)}</Text>
+                <Text style={{ color: item.done ? theme.success : item.status === "error" ? theme.rust : isNext ? theme.accent : theme.fgMuted, fontSize: 13, fontWeight: "900" }}>{planRowStatus(item)}</Text>
               </View>
               <Text style={{ color: item.done || item.status !== "ready" ? theme.fgMuted : theme.fgStrong, fontSize: 18, fontWeight: "800", marginTop: 6 }}>
                 {item.title ?? (item.status === "error" ? "Could not prepare this lesson" : "Getting this lesson ready")}

@@ -58,3 +58,10 @@ export function updatedHistory(history: HistoryEntry[], lesson: Lesson, saved: L
   if (saved || history.some((entry) => entry.date === today)) return history;
   return [...history, { date: today, category: lesson.category, title: lesson.title }].slice(-60);
 }
+
+/** The short status shown beside a plan lesson: its length when ready, "Done", or where preparing it stands. */
+export function planRowStatus(item: PlanItem): string {
+  if (item.status === "ready") return item.done ? "Done" : `${item.minutes} min`;
+  if (item.status === "error") return "Failed";
+  return item.status === "generating" ? "Preparing…" : "Queued";
+}
