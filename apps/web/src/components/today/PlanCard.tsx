@@ -1,11 +1,5 @@
 import { CATEGORIES } from "@/lib/categories";
-import type { PlanItem } from "@/lib/lesson-plan";
-
-function rowStatus(item: PlanItem): string {
-  if (item.status === "ready") return item.done ? "Done" : `${item.minutes} min`;
-  if (item.status === "error") return "Failed";
-  return item.status === "generating" ? "Preparing…" : "Queued";
-}
+import { planRowStatus, type PlanItem } from "@/lib/lesson-plan";
 
 /** The purple hero card: today's lessons (enough to cover the daily goal), each openable once ready. */
 export function PlanCard({ plan, onStart, onOpen, onRetry }: { plan: PlanItem[]; onStart: () => void; onOpen: (key: string) => void; onRetry: () => void }) {
@@ -36,7 +30,7 @@ export function PlanCard({ plan, onStart, onOpen, onRetry }: { plan: PlanItem[];
               </span>
               <span className="flex items-center gap-1.5 text-xs font-semibold text-fg-muted">
                 {(item.status === "generating") && <span className="size-3.5 animate-spin rounded-full border-2 border-accent-soft border-t-accent" />}
-                {rowStatus(item)}
+                {planRowStatus(item)}
               </span>
             </button>
             {item.error && <pre role="alert" className="mt-1 whitespace-pre-wrap rounded-sm bg-surface p-2.5 text-xs text-rust select-all">{item.error}</pre>}

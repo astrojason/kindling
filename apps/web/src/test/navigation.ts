@@ -1,3 +1,5 @@
+// fallow-ignore-file unused-export
+// (consumed through `vi.mock("next/navigation", () => import("@/test/navigation"))`, which static analysis cannot follow)
 // A stand-in for `next/navigation` in component tests: the URL lives in happy-dom's `window.location`, and
 // `useSearchParams` / `usePathname` re-render on `history.pushState` / `replaceState`, as Next's router does.
 import { useSyncExternalStore } from "react";

@@ -6,17 +6,17 @@ import type { DiscoverArticle } from "@random-knowledge/shared/discover";
 import type { CreateNoteInput } from "@random-knowledge/shared/notes";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { NoteForm } from "@/components/notes/NoteForm";
+import { ArticleActions, type ArticleStage } from "./ArticleActions";
+import { ArticleDetails } from "./ArticleDetails";
 import { ArticleCategories } from "./ArticleCategories";
 import { useToast } from "@/components/Toast";
 import { requestJson } from "@/lib/api-client";
 import { createNote, incrementNotesStats } from "@/lib/notes-firestore";
 
-type Stage = "idle" | "marking" | "marking-read" | "fetching" | "writing";
+type Stage = ArticleStage;
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 const errorClass = "whitespace-pre-wrap rounded-sm bg-rust-soft p-3 text-xs text-rust select-all";
-const primary = "rounded-button border-2 border-accent bg-accent px-3 py-1.5 text-sm font-extrabold text-accent-fg hover:opacity-85 disabled:opacity-50";
-const secondary = "rounded-button border-2 border-border px-3 py-1.5 text-sm font-extrabold text-fg-muted hover:border-accent disabled:opacity-50";
 
 /**
  * One suggested article. "Make a note" opens the article in a new tab, records the read date in the articles app,
@@ -127,14 +127,7 @@ export function ArticleCard({ article, uid, getToken, onDone, onOpenArticle, onC
           onCategoryRemoved(article.id, category);
         }} />
       </p>
-      <div>{article.summary && <p className="mt-2 text-sm text-fg">{article.summary}</p>}</div>
-      <div>
-        {article.keywords.length > 0 && (
-          <p className="mt-2 flex flex-wrap gap-1.5">
-            {article.keywords.map((k) => <span key={k} className="rounded-full bg-accent-soft px-2.5 py-0.5 text-[11px] font-bold text-accent">{k}</span>)}
-          </p>
-        )}
-      </div>
+      <ArticleDetails summary={article.summary} keywords={article.keywords} />
 
       <div>
         {error && <pre role="alert" className={`mt-3 ${errorClass}`}>{error}</pre>}
@@ -144,12 +137,7 @@ export function ArticleCard({ article, uid, getToken, onDone, onOpenArticle, onC
             <NoteForm initial={{ title: article.title, source_url: article.url, what_it_said: text ?? "" }} submitLabel="Save note" onSubmit={save} onCancel={() => setStage("idle")} />
           </div>
         ) : (
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button type="button" disabled={working} onClick={() => void makeNote()} className={primary}>{stage === "marking-read" ? "Marking it read…" : stage === "fetching" ? "Fetching the article…" : "Make a note"}</button>
-            <button type="button" disabled={working} onClick={() => void markAsRead()} className={secondary}>{stage === "marking" ? "Marking read…" : "Mark as read"}</button>
-            <button type="button" disabled={working} onClick={() => onDone(article.id)} className={secondary}>Skip</button>
-            <button type="button" disabled={working} onClick={() => { setDeleteError(null); setConfirming(true); }} className={`${secondary} hover:border-rust hover:text-rust`}>Delete</button>
-          </div>
+          <ArticleActions stage={stage} working={working} onMakeNote={() => void makeNote()} onMarkRead={() => void markAsRead()} onSkip={() => onDone(article.id)} onDelete={() => { setDeleteError(null); setConfirming(true); }} />
         )}
         {confirming && (
           <ConfirmDialog

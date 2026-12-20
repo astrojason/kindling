@@ -98,22 +98,43 @@ function parseDiagram(value: unknown): LessonDiagram | undefined {
   return undefined;
 }
 
+/** Each game is kept only if it is well formed; a malformed one is dropped with a warning and the others stay. */
+function parsePairs(pairs: unknown): LessonGames["pairs"] {
+  if (Array.isArray(pairs) && pairs.length === 4 && pairs.every((p) => isObject(p) && isText(p.term) && isText(p.meaning))) {
+    return pairs.map((p) => ({ term: p.term, meaning: p.meaning }));
+  }
+  if (pairs !== undefined) console.warn("Dropping invalid mini-game pairs from the generated lesson", pairs);
+  return undefined;
+}
+
+function parseOrder(order: unknown): LessonGames["order"] {
+  if (isObject(order) && isText(order.prompt) && isTextArray(order.items, 4) && new Set(order.items).size === 4) {
+    return { prompt: order.prompt, items: order.items };
+  }
+  if (order !== undefined) console.warn("Dropping an invalid mini-game order from the generated lesson", order);
+  return undefined;
+}
+
+function parseTrueFalse(trueFalse: unknown): LessonGames["trueFalse"] {
+  if (Array.isArray(trueFalse) && trueFalse.length === 4 && trueFalse.every((t) => isObject(t) && isText(t.statement) && typeof t.isTrue === "boolean")) {
+    return trueFalse.map((t) => ({ statement: t.statement, isTrue: t.isTrue }));
+  }
+  if (trueFalse !== undefined) console.warn("Dropping invalid mini-game true/false statements from the generated lesson", trueFalse);
+  return undefined;
+}
+
 function parseGames(value: unknown): LessonGames | undefined {
   if (!isObject(value)) {
     if (value !== undefined) console.warn("Dropping invalid mini-game data from the generated lesson", value);
     return undefined;
   }
   const games: LessonGames = {};
-  const { pairs, order, trueFalse } = value;
-  if (Array.isArray(pairs) && pairs.length === 4 && pairs.every((p) => isObject(p) && isText(p.term) && isText(p.meaning))) {
-    games.pairs = pairs.map((p) => ({ term: p.term, meaning: p.meaning }));
-  } else if (pairs !== undefined) console.warn("Dropping invalid mini-game pairs from the generated lesson", pairs);
-  if (isObject(order) && isText(order.prompt) && isTextArray(order.items, 4) && new Set(order.items).size === 4) {
-    games.order = { prompt: order.prompt, items: order.items };
-  } else if (order !== undefined) console.warn("Dropping an invalid mini-game order from the generated lesson", order);
-  if (Array.isArray(trueFalse) && trueFalse.length === 4 && trueFalse.every((t) => isObject(t) && isText(t.statement) && typeof t.isTrue === "boolean")) {
-    games.trueFalse = trueFalse.map((t) => ({ statement: t.statement, isTrue: t.isTrue }));
-  } else if (trueFalse !== undefined) console.warn("Dropping invalid mini-game true/false statements from the generated lesson", trueFalse);
+  const pairs = parsePairs(value.pairs);
+  const order = parseOrder(value.order);
+  const trueFalse = parseTrueFalse(value.trueFalse);
+  if (pairs) games.pairs = pairs;
+  if (order) games.order = order;
+  if (trueFalse) games.trueFalse = trueFalse;
   return Object.keys(games).length ? games : undefined;
 }
 

@@ -4,17 +4,18 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Note, NoteMessage, NoteSession } from "@random-knowledge/shared/notes";
-import { parseSessionReply, ratingFromStoredReplies, RATING_LABELS } from "@random-knowledge/shared/session-protocol";
+import { parseSessionReply, ratingFromStoredReplies } from "@random-knowledge/shared/session-protocol";
 import { computeSM2 } from "@random-knowledge/shared/sm2";
 import { useToast } from "@/components/Toast";
-import { followUpsAvailable, streamChat } from "@/lib/chat-stream";
-import { todayStr } from "@/lib/date";
-import { addStats } from "@/lib/firestore";
+import { streamChat } from "@/lib/chat-stream";
 import { useStudyTimer } from "@/lib/useStudyTimer";
-import { createSession, getCompletedSessions, getIncompleteSession, incrementNotesStats, updateNoteAfterRating, updateSession } from "@/lib/notes-firestore";
+import { createSession, getCompletedSessions, getIncompleteSession, updateNoteAfterRating, updateSession } from "@/lib/notes-firestore";
 import { LoadingView } from "@/components/lesson/LoadingView";
-import { FollowUpBox, type FollowUpState } from "./FollowUpBox";
-import { MarkdownBody } from "./MarkdownBody";
+import { FollowUpBox } from "./FollowUpBox";
+import { QuizTranscript } from "./QuizTranscript";
+import { RatingPanel } from "./RatingPanel";
+import { recordFinishedSession } from "./record-finished-session";
+import { useFollowUpAvailability } from "./useFollowUpAvailability";
 import { fieldClass } from "@/components/form/field";
 
 /** Time spent on one turn (reading the coach, thinking, answering) counts at most this long. */
@@ -39,7 +40,6 @@ export function QuizSession({ uid, note, getToken }: { uid: string; note: Note; 
   const [streaming, setStreaming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [retry, setRetry] = useState<{ text?: string; followUp?: boolean } | null>(null);
-  const [followUps, setFollowUps] = useState<FollowUpState>({ kind: "checking" });
   const [suggested, setSuggested] = useState<number | undefined>(undefined);
   const [chosen, setChosen] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
@@ -59,28 +59,7 @@ export function QuizSession({ uid, note, getToken }: { uid: string; note: Note; 
     bottom.current?.scrollIntoView?.({ behavior: "smooth" });
   }, [messages, streamText]);
 
-  // Once the assessment is in, ask once whether follow-up questions are on offer today.
-  const inRating = phase === "rating";
-  const tokenRef = useRef(getToken);
-  useEffect(() => {
-    tokenRef.current = getToken;
-  }, [getToken]);
-  useEffect(() => {
-    if (!inRating) return;
-    let live = true;
-    (async () => {
-      try {
-        const on = await followUpsAvailable(await tokenRef.current());
-        if (live) setFollowUps({ kind: on ? "on" : "off" });
-      } catch (err) {
-        console.error("Could not check whether follow-up questions are available", err);
-        if (live) setFollowUps({ kind: "error", message: message(err) });
-      }
-    })();
-    return () => {
-      live = false;
-    };
-  }, [inRating]);
+  const followUps = useFollowUpAvailability(phase === "rating", getToken);
 
   /**
    * One coach turn: `previous` is the conversation so far, `userText` the answer being sent (none for the opener).
@@ -202,21 +181,7 @@ export function QuizSession({ uid, note, getToken }: { uid: string; note: Note; 
     // The rating itself is saved; whatever else could not be, the user is told rather than left to wonder.
     timer.pause();
     const seconds = timer.take();
-    const failures: string[] = [];
-    try {
-      await incrementNotesStats(uid, { total_sessions: 1, ...(rating >= 3 ? { passing_sessions: 1 } : {}) });
-    } catch (err) {
-      console.error("Failed to update the notes stats", err);
-      failures.push(`its stats could not be updated: ${message(err)}`);
-    }
-    if (seconds > 0) {
-      try {
-        await addStats(uid, todayStr(), { seconds });
-      } catch (err) {
-        console.error("Failed to record study time", err);
-        failures.push(`its study time could not be recorded: ${message(err)}`);
-      }
-    }
+    const failures = await recordFinishedSession(uid, rating, seconds);
     toast(failures.length > 0 ? `Recall saved, but ${failures.join(" and ")}` : "Recall saved.");
     router.push(`/notes/${note.id}`);
   }
@@ -230,22 +195,7 @@ export function QuizSession({ uid, note, getToken }: { uid: string; note: Note; 
 
       {phase === "loading" && !error && <LoadingView text="Opening your session" />}
 
-      {messages.length > 0 || streaming ? (
-        <div className="mt-4 space-y-3">
-          {messages.map((m, i) =>
-            m.role === "assistant" ? (
-              <div key={i} className="rounded-sm bg-accent-soft px-3.5 py-3"><MarkdownBody>{m.content}</MarkdownBody></div>
-            ) : (
-              <p key={i} className="ml-8 whitespace-pre-wrap rounded-sm border border-border px-3.5 py-3 text-sm text-fg">{m.content}</p>
-            ),
-          )}
-          {streaming && (
-            <div className="rounded-sm bg-accent-soft px-3.5 py-3">
-              {streamText ? <MarkdownBody>{parseSessionReply(streamText).display}</MarkdownBody> : <p className="text-sm text-fg-muted">Thinking…</p>}
-            </div>
-          )}
-        </div>
-      ) : null}
+      <QuizTranscript messages={messages} streaming={streaming} streamText={streamText} />
       <div ref={bottom} />
 
       {error && (
@@ -277,28 +227,7 @@ export function QuizSession({ uid, note, getToken }: { uid: string; note: Note; 
         </div>
       )}
 
-      {phase === "rating" && (
-        <div className="mt-5 space-y-3 rounded-sm border border-border p-3.5">
-          <p className="text-sm font-bold text-fg-strong">How well did you recall it?</p>
-          <div className="flex flex-wrap gap-2">
-            {RATING_LABELS.map((label, i) => (
-              <button
-                key={label}
-                type="button"
-                aria-label={`Rate ${i + 1} ${label}`}
-                aria-pressed={rating === i + 1}
-                onClick={() => setChosen(i + 1)}
-                className={`rounded-button px-3 py-1 text-xs font-bold ${rating === i + 1 ? "bg-accent text-accent-fg" : "border border-border text-fg-muted hover:border-accent"}`}
-              >
-                {i + 1} · {label}
-              </button>
-            ))}
-          </div>
-          <button type="button" disabled={saving || rating === null} onClick={() => rating !== null && void saveRating(rating)} className="rounded-button bg-accent px-4 py-1.5 text-sm font-extrabold text-accent-fg hover:opacity-85 disabled:opacity-50">
-            {saving ? "Saving…" : "Save rating"}
-          </button>
-        </div>
-      )}
+      {phase === "rating" && <RatingPanel rating={rating} saving={saving} onChoose={setChosen} onSave={(value) => void saveRating(value)} />}
 
       {phase === "rating" && <FollowUpBox state={followUps} busy={streaming} onAsk={(question) => send(question, true)} />}
     </div>

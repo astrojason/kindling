@@ -26,7 +26,7 @@ import {
 } from "@/lib/firestore";
 import { estimateMinutes } from "@/lib/lesson-time";
 import { goalReached } from "@/lib/xp";
-import { lessonsNeeded, slotKey, slotOf, type PlanItem } from "@/lib/lesson-plan";
+import { keepReady, lessonsNeeded, planItem, slotKey, slotOf, updatedHistory, withSlots, type PlanItem } from "@/lib/lesson-plan";
 import { advanceQuiz, initialQuizState, selectAnswer } from "@/lib/quiz";
 import { lessonXp } from "@/lib/xp";
 import type { DailyProgress, GeneratedLesson, HistoryEntry, Lesson, StreakData } from "@/lib/types";
@@ -34,11 +34,6 @@ import type { DailyProgress, GeneratedLesson, HistoryEntry, Lesson, StreakData }
 const MAX_LESSON_SECONDS = 20 * 60;
 
 type Phase = "loading" | "categories" | "generating" | "error" | "prereview" | "lesson" | "quiz" | "done";
-
-/** Once the daily goal is met no new lesson is prepared: drop the plan entries still waiting and keep those already made. */
-function keepReady(items: PlanItem[]): PlanItem[] {
-  return items.filter((item) => item.status === "ready");
-}
 
 export function useDailyLesson(user: User | null) {
   const busy = useRef(false);
@@ -227,7 +222,7 @@ export function useDailyLesson(user: User | null) {
       }
       const { goalMinutes } = stats;
       const needed = lessonsNeeded(goalMinutes, estimateMinutes(first));
-      setPlan((items) => [...items.filter((item) => item.slot <= needed || item.status === "ready"), ...Array.from({ length: needed }, (_, i) => i + 1).filter((slot) => !items.some((item) => item.slot === slot)).map((slot) => ({ slot, key: slotKey(today, slot), status: "queued" as const, done: false }))].sort((a, b) => a.slot - b.slot));
+      setPlan((items) => withSlots(items, today, needed));
       for (let slot = 2; slot <= needed; slot++) {
         if (planRun.current !== run) return;
         const key = slotKey(today, slot);
@@ -369,12 +364,3 @@ async function createDailyLesson(user: User, date: string, weights: Weights, his
   return { lesson, history: nextHistory };
 }
 
-function planItem(slot: number, key: string, lesson: Lesson, done: boolean): PlanItem {
-  return { slot, key, status: "ready", done, title: lesson.title, category: lesson.category, minutes: estimateMinutes(lesson) };
-}
-
-/** History as of now: a freshly generated first lesson was just appended to it, a saved one already was. */
-function updatedHistory(history: HistoryEntry[], lesson: Lesson, saved: Lesson | null, today: string): HistoryEntry[] {
-  if (saved || history.some((entry) => entry.date === today)) return history;
-  return [...history, { date: today, category: lesson.category, title: lesson.title }].slice(-60);
-}

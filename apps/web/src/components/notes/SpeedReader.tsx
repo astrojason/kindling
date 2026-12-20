@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useRsvpPlayback } from "./useRsvpPlayback";
 import { DEFAULT_WPM, focalIndex, stepWpm, tokenize } from "@random-knowledge/shared/rsvp";
 
 const controlClass = "rounded-button border-2 border-border px-3 py-3 text-xs font-bold uppercase tracking-wide text-fg-muted hover:border-accent";
@@ -10,21 +11,11 @@ export type SavedSpeed = { loading: boolean; data: number | null; error: string 
 /** RSVP reader, full screen on a phone and a dialog over the faded app from `lg`: one word at a time with the focal letter highlighted. Space plays, R restarts, Esc closes. */
 export function SpeedReader({ text, onClose, saved }: { text: string; onClose: () => void; saved?: SavedSpeed }) {
   const words = useMemo(() => tokenize(text), [text]);
-  const [index, setIndex] = useState(0);
-  const [playing, setPlaying] = useState(false);
   // The saved speed, until − or + changes it for this reading.
   const [chosen, setChosen] = useState<number | null>(null);
   const wpm = chosen ?? saved?.data ?? DEFAULT_WPM;
   const loading = saved?.loading ?? false;
-  const last = words.length - 1;
-  // Reaching the last word stops playback without an effect having to switch `playing` off.
-  const isPlaying = playing && index < last;
-
-  useEffect(() => {
-    if (!isPlaying) return;
-    const timer = setTimeout(() => setIndex((i) => i + 1), 60_000 / wpm);
-    return () => clearTimeout(timer);
-  }, [isPlaying, index, wpm]);
+  const { index, isPlaying, progress, togglePlay, restart } = useRsvpPlayback(words.length, wpm, loading);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -38,24 +29,8 @@ export function SpeedReader({ text, onClose, saved }: { text: string; onClose: (
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  function togglePlay() {
-    if (words.length === 0 || loading) return;
-    if (isPlaying) {
-      setPlaying(false);
-      return;
-    }
-    if (index >= last) setIndex(0);
-    setPlaying(true);
-  }
-
-  function restart() {
-    setIndex(0);
-    setPlaying(false);
-  }
-
   const word = words[index] ?? "";
   const focal = focalIndex(word);
-  const progress = last > 0 ? Math.round((index / last) * 100) : words.length ? 100 : 0;
 
   return (
     <div className="fixed inset-0 z-50 flex lg:items-center lg:justify-center lg:bg-black/60 lg:p-8">

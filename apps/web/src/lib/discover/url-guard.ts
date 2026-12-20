@@ -11,17 +11,22 @@ export class UnsafeUrlError extends Error {
 
 type Lookup = (hostname: string, options: { all: true }) => Promise<Array<{ address: string; family: number }>>;
 
+/** Non-public IPv4 ranges, each as a prefix of leading octets and the inclusive range of the next octet(s) it covers. */
+const PRIVATE_IPV4: Array<{ prefix: number[]; next?: [number, number] }> = [
+  { prefix: [0] }, { prefix: [10] }, { prefix: [127] }, // this network, private, loopback
+  { prefix: [100], next: [64, 127] }, // carrier-grade NAT
+  { prefix: [169, 254] }, // link-local, including the cloud metadata address
+  { prefix: [172], next: [16, 31] }, // private
+  { prefix: [192, 0, 0] }, { prefix: [192, 168] }, // IETF protocol assignments, private
+  { prefix: [198], next: [18, 19] }, // benchmarking
+];
+
 function isPrivateIPv4(octets: number[]): boolean {
-  const [a, b, c] = octets;
-  return (
-    a === 0 || a === 10 || a === 127 || a >= 224 ||
-    (a === 100 && b >= 64 && b <= 127) ||
-    (a === 169 && b === 254) ||
-    (a === 172 && b >= 16 && b <= 31) ||
-    (a === 192 && b === 0 && c === 0) ||
-    (a === 192 && b === 168) ||
-    (a === 198 && (b === 18 || b === 19))
-  );
+  if (octets[0] >= 224) return true; // multicast and reserved
+  return PRIVATE_IPV4.some(({ prefix, next }) => {
+    if (!prefix.every((octet, i) => octets[i] === octet)) return false;
+    return !next || (octets[prefix.length] >= next[0] && octets[prefix.length] <= next[1]);
+  });
 }
 
 /** The 16 bytes of an IPv6 address, including `::` compression and a trailing dotted IPv4. */

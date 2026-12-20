@@ -3,7 +3,7 @@ import { SymbolView } from "expo-symbols";
 import { radius, useTheme } from "../lib/theme";
 import { TABS, type Tab } from "./TabBar";
 
-export const SIDE_NAV_WIDTH = 76;
+const SIDE_NAV_WIDTH = 76;
 
 /** The tablet's navigation: a fixed column on the left in place of the bottom tab bar. */
 export function SideNav({ active, onChange }: { active: Tab; onChange: (tab: Tab) => void }) {

@@ -8,7 +8,7 @@ const TWIG = "#f6f1ff";
 const TWIG_SHADE = "#c9bff5";
 
 /** The flame, twigs and sparks. `mono` draws one flat colour (for Android's themed icon). */
-export function glyph({ mono = null } = {}) {
+function glyph({ mono = null } = {}) {
   const fill = (color) => (mono ?? color);
   const defs = mono
     ? ""
