@@ -46,6 +46,43 @@ async function notifyMobileBadge(uid: string, date: string): Promise<void> {
   }
 }
 
+type GenerationContext = Awaited<ReturnType<typeof getDailyGenerationContextAdmin>>;
+
+/** Generates, saves and logs one user's lesson, retrying a failed attempt; `result` is absent when the run hit the token limit first. */
+async function generateForUser(uid: string, date: string, context: GenerationContext): Promise<{ result?: CronRunResult; stoppedForTokenLimit: boolean }> {
+  const recentCats = context.history.slice(-2).map((entry) => entry.category);
+  const category = pickCategory(context.weights, recentCats, context.selectedCategories);
+  const recentTitles = context.history.slice(-12).map((entry) => entry.title);
+
+  let generated: Lesson | null = null;
+  let lastError: unknown;
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS_PER_USER; attempt++) {
+    if (await tokenLimitReached()) return { stoppedForTokenLimit: true };
+    try {
+      const lesson = await generateSourcedLesson(getOpenAI(), {
+        category,
+        recentTitles,
+        model: OPENAI_MODEL,
+        researchModel: OPENAI_RESEARCH_MODEL,
+        onTokens: reportTokensUsed,
+      });
+      generated = { category, ...lesson };
+      break;
+    } catch (err) {
+      // Retrying (or moving on to the next user) can't help until someone adds credits.
+      if (isOutOfCredits(err)) throw new RunStopped(`OpenAI has no credits remaining: ${(err as Error).message}`);
+      lastError = err;
+      console.error(`Daily-lesson cron: attempt ${attempt} failed for user ${uid}`, err);
+    }
+  }
+
+  if (!generated) return { result: { uid, status: "failed", error: lastError instanceof Error ? lastError.message : "Unknown error" }, stoppedForTokenLimit: false };
+  generated = await attachLessonAudio(`lesson-audio/${uid}/${date}.mp3`, generated);
+  await saveDailyLessonAdmin(uid, date, generated, context.history);
+  await logGenerationAdmin(uid, generated.title, "auto").catch((err) => console.error(`Failed to log lesson generation for ${uid}`, err));
+  return { result: { uid, status: "generated" }, stoppedForTokenLimit: false };
+}
+
 /**
  * Pre-generates today's lesson for every user with granted access (and every superadmin), so it's
  * ready before they open the app, and badges the mobile app's icon (lesson plus due reviews) for
@@ -94,42 +131,11 @@ export async function POST(request: Request) {
         continue;
       }
 
-      const recentCats = context.history.slice(-2).map((entry) => entry.category);
-      const category = pickCategory(context.weights, recentCats, context.selectedCategories);
-      const recentTitles = context.history.slice(-12).map((entry) => entry.title);
-
-      let generated: Lesson | null = null;
-      let lastError: unknown;
-      for (let attempt = 1; attempt <= MAX_ATTEMPTS_PER_USER; attempt++) {
-        if (await tokenLimitReached()) {
-          stoppedForTokenLimit = true;
-          break;
-        }
-        try {
-          const lesson = await generateSourcedLesson(getOpenAI(), {
-            category,
-            recentTitles,
-            model: OPENAI_MODEL,
-            researchModel: OPENAI_RESEARCH_MODEL,
-            onTokens: reportTokensUsed,
-          });
-          generated = { category, ...lesson };
-          break;
-        } catch (err) {
-          // Retrying (or moving on to the next user) can't help until someone adds credits.
-          if (isOutOfCredits(err)) throw new RunStopped(`OpenAI has no credits remaining: ${(err as Error).message}`);
-          lastError = err;
-          console.error(`Daily-lesson cron: attempt ${attempt} failed for user ${uid}`, err);
-        }
-      }
-
-      if (generated) {
-        generated = await attachLessonAudio(`lesson-audio/${uid}/${date}.mp3`, generated);
-        await saveDailyLessonAdmin(uid, date, generated, context.history);
-        await logGenerationAdmin(uid, generated.title, "auto").catch((err) => console.error(`Failed to log lesson generation for ${uid}`, err));
-        results.push({ uid, status: "generated" });
-      } else if (!stoppedForTokenLimit) {
-        results.push({ uid, status: "failed", error: lastError instanceof Error ? lastError.message : "Unknown error" });
+      const outcome = await generateForUser(uid, date, context);
+      if (outcome.result) results.push(outcome.result);
+      if (outcome.stoppedForTokenLimit) {
+        stoppedForTokenLimit = true;
+        break;
       }
     }
   } catch (err) {
