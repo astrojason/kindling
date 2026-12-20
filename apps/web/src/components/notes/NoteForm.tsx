@@ -18,6 +18,24 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
   );
 }
 
+function TagField({ tag, existingTags, onChange }: { tag: string; existingTags: string[]; onChange: (tag: string) => void }) {
+  return (
+    <div>
+      <span className="text-xs font-extrabold uppercase tracking-wide text-accent">Tag</span>
+      {existingTags.length > 0 && (
+        <div className="mt-1 flex flex-wrap gap-2">
+          {existingTags.map((t) => (
+            <button key={t} type="button" aria-pressed={tag === t} onClick={() => onChange(t)} className={chip(tag === t)}>
+              {t}
+            </button>
+          ))}
+        </div>
+      )}
+      <input aria-label="Tag" value={tag} onChange={(e) => onChange(e.target.value)} placeholder="Enter a tag…" className={`${fieldClass} mt-2`} />
+    </div>
+  );
+}
+
 /** Create or edit a note. Everything but the source link is required; saving shows progress and any failure in full. */
 export function NoteForm({
   initial,
@@ -74,19 +92,7 @@ export function NoteForm({
       <Field label="How would you explain it?" hint="Markdown">
         <textarea aria-label="How would you explain it?" value={application} onChange={(e) => setApplication(e.target.value)} rows={4} className={fieldClass} />
       </Field>
-      <div>
-        <span className="text-xs font-extrabold uppercase tracking-wide text-accent">Tag</span>
-        {existingTags.length > 0 && (
-          <div className="mt-1 flex flex-wrap gap-2">
-            {existingTags.map((t) => (
-              <button key={t} type="button" aria-pressed={tag === t} onClick={() => setTag(t)} className={chip(tag === t)}>
-                {t}
-              </button>
-            ))}
-          </div>
-        )}
-        <input aria-label="Tag" value={tag} onChange={(e) => setTag(e.target.value)} placeholder="Enter a tag…" className={`${fieldClass} mt-2`} />
-      </div>
+      <TagField tag={tag} existingTags={existingTags} onChange={setTag} />
       <Field label="Source" hint="optional">
         <input aria-label="Source URL" value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} placeholder="https://…" className={fieldClass} />
       </Field>
