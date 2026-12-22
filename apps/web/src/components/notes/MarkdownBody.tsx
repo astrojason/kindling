@@ -30,6 +30,7 @@ export function MarkdownBody({ children }: { children: string }) {
         table: ({ children }: { children?: ReactNode }) => (
           <div className="my-3 overflow-x-auto"><table className="w-full border-collapse text-sm">{children}</table></div>
         ),
+        tr: ({ children }: { children?: ReactNode }) => <tr className="odd:bg-gray-500/10 hover:bg-gray-500/20 transition-colors">{children}</tr>,
         th: ({ children }: { children?: ReactNode }) => <th className="border border-border bg-accent-soft px-3 py-2 text-left text-xs font-extrabold uppercase tracking-wide text-fg-muted">{children}</th>,
         td: ({ children }: { children?: ReactNode }) => <td className="border border-border px-3 py-2 text-fg">{children}</td>,
       }}
