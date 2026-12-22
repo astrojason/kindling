@@ -12,6 +12,7 @@ import { AccessPendingScreen } from "./src/screens/AccessPendingScreen";
 import { MainScreen } from "./src/screens/MainScreen";
 import { LoadingView } from "./src/components/LoadingView";
 import { SignInScreen } from "./src/screens/SignInScreen";
+import { ErrorBox } from "./src/components/ErrorBox";
 
 // Keep the launch splash up until we know which screen to show (see Root), so a signed-in person
 // never glimpses the sign-in screen while Firebase restores their session.
@@ -20,8 +21,8 @@ SplashScreen.preventAutoHideAsync().catch((err) => console.error("Could not hold
 
 function Root() {
   const theme = useTheme();
-  const { user, claims, loading: authLoading } = useAuth();
-  const { status, loading: accessLoading } = useAccessStatus(user, claims);
+  const { user, claims, loading: authLoading, error: authError } = useAuth();
+  const { status, loading: accessLoading, error: accessError } = useAccessStatus(user, claims);
   const screen = startupScreen({ authLoading, signedIn: !!user, accessLoading, access: status });
   const [splashHidden, setSplashHidden] = useState(false);
   // A launch that takes this long (a slow or dead network) swaps the splash for the visible Loading spinner, so the app never looks frozen.
@@ -39,10 +40,13 @@ function Root() {
       .finally(() => setSplashHidden(true));
   }, [screen, slowStart, splashHidden]);
 
+  const displayError = authError ?? accessError ?? null;
+
   // The signed-in app puts its own tab bar at the very bottom (it fills the home-indicator strip itself), so only the top is inset here.
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.bg }]} edges={screen === "app" ? ["top"] : ["top", "bottom"]}>
       <StatusBar style="auto" />
+      {displayError && <ErrorBox message={displayError} />}
       <Body screen={screen} uid={user?.uid} splashHidden={splashHidden} />
     </SafeAreaView>
   );

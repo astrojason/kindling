@@ -135,7 +135,7 @@ export function useDailyLesson(user: User | null) {
   useEffect(() => {
     // Register this device for the badge-only push the daily-lesson cron
     // sends once per user — a no-op if already registered for this session.
-    if (user) void registerPushToken(user.uid);
+    if (user) registerPushToken(user.uid).catch((err) => setErrorMessage(err instanceof Error ? err.message : "Failed to register for push notifications"));
   }, [user]);
 
   useEffect(() => {

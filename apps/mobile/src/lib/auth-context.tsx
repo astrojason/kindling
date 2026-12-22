@@ -36,6 +36,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         } catch (err) {
           console.error("Failed to read ID token claims", err);
           setClaims(null);
+          setError(err instanceof Error ? err.message : "Failed to read account permissions");
         }
         setLoading(false);
       },

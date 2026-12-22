@@ -1,4 +1,5 @@
 import { StyleSheet, Text, View } from "react-native";
+import { useState } from "react";
 import { SymbolView } from "expo-symbols";
 import type { PlanItem } from "@random-knowledge/shared/lesson-plan";
 import { upcomingNotes } from "@random-knowledge/shared/notes-view";
@@ -37,19 +38,23 @@ export function TodayHome({
 }) {
   const theme = useTheme();
   const tablet = useIsTablet();
+  const [badgeError, setBadgeError] = useState<string | null>(null);
   const { progress, stats, notes, notesError, review, dueToday, dueCount, reviewReady } = useTodayReview(uid, refreshKey);
   const next = plan.find((item) => item.status === "ready" && !item.done);
-  useAppBadge(uid, notes, !!next);
+  useAppBadge(uid, notes, !!next, setBadgeError);
 
   if (tablet) {
     const now = new Date();
     return (
-      <TabletToday
-        date={date} plan={plan} streakCount={getStreakStatus(streak, date).count} stats={stats ?? null}
-        reviewCount={reviewReady ? dueCount : null} reviewHint={review?.hint ?? ""}
-        due={dueToday} upcoming={notes ? upcomingNotes(notes, now).slice(0, 8) : []}
-        notesError={notesError} onStart={onStart} onOpen={onOpen} onRetry={onRetry} onOpenReview={onOpenReview} onOpenNote={onOpenNote}
-      />
+      <View style={styles.stack}>
+        {badgeError && <ErrorBox message={`Badge update failed: ${badgeError}`} />}
+        <TabletToday
+          date={date} plan={plan} streakCount={getStreakStatus(streak, date).count} stats={stats ?? null}
+          reviewCount={reviewReady ? dueCount : null} reviewHint={review?.hint ?? ""}
+          due={dueToday} upcoming={notes ? upcomingNotes(notes, now).slice(0, 8) : []}
+          notesError={notesError} onStart={onStart} onOpen={onOpen} onRetry={onRetry} onOpenReview={onOpenReview} onOpenNote={onOpenNote}
+        />
+      </View>
     );
   }
 
@@ -66,6 +71,7 @@ export function TodayHome({
 
       {progress.loading && <LoadingView text="Loading your progress" />}
       {progress.error && <ErrorBox message={progress.error} />}
+      {badgeError && <ErrorBox message={`Badge update failed: ${badgeError}`} />}
       <View style={styles.stack}>
       <View style={styles.stack}>
       {stats && <GoalCard stats={stats} date={date} />}

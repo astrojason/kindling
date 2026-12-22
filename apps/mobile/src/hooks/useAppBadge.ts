@@ -10,7 +10,7 @@ import { getReviewCards } from "../lib/firestore";
  * cards, up to the daily limit). Notes and the lesson are live; cards are re-read from Firestore each time, so
  * finishing a review on any tab still leaves the right number when the app is closed. `notes` is null until loaded.
  */
-export function useAppBadge(uid: string, notes: Note[] | null, lessonPending: boolean): void {
+export function useAppBadge(uid: string, notes: Note[] | null, lessonPending: boolean, onError?: (msg: string) => void): void {
   const latest = useRef({ notes, lessonPending });
   useEffect(() => {
     latest.current = { notes, lessonPending };
@@ -25,7 +25,7 @@ export function useAppBadge(uid: string, notes: Note[] | null, lessonPending: bo
         const review = dailyReview({ cards: await getReviewCards(uid), notes: loaded });
         if (!cancelled) await Notifications.setBadgeCountAsync(review.cards.length + review.notes.length + (lesson ? 1 : 0));
       } catch (err) {
-        console.error("Failed to update the app badge:", err);
+        onError?.(err instanceof Error ? err.message : "Failed to update the app badge");
       }
     }
     void sync();

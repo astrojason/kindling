@@ -7,6 +7,7 @@ import { notifyAdminsOfPending } from "../lib/notifyAdmins";
 export function useAccessStatus(user: User | null, claims: AuthClaims | null) {
   const [status, setStatus] = useState<ResolvedAccess | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   // `user` and `claims` land in separate renders (see auth-context.tsx),
   // so this can be invoked again — with the real claims — before an
   // earlier claims=null resolution's Firestore round trip finishes. This
@@ -35,11 +36,17 @@ export function useAccessStatus(user: User | null, claims: AuthClaims | null) {
       const resolved = resolveAccess(user.uid, claims, req);
       setStatus(resolved);
       // Still waiting: make sure the admins have been told (the server announces each request only once).
-      if (resolved === "pending") void notifyAdminsOfPending(() => user.getIdToken());
+      if (resolved === "pending") {
+        try {
+          await notifyAdminsOfPending(() => user.getIdToken());
+        } catch (notifyErr) {
+          setError(notifyErr instanceof Error ? notifyErr.message : "Could not notify the admins — they will see your request when they check the access page");
+        }
+      }
     } catch (err) {
       if (requestId !== latestRequest.current) return;
-      console.error("Failed to resolve access status", err);
-      setStatus("denied");
+      setError(err instanceof Error ? err.message : "Failed to check access status");
+      setStatus(null);
     } finally {
       if (requestId === latestRequest.current) setLoading(false);
     }
@@ -50,5 +57,5 @@ export function useAccessStatus(user: User | null, claims: AuthClaims | null) {
     resolve();
   }, [resolve]);
 
-  return { status, loading };
+  return { status, loading, error };
 }
