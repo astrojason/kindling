@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import type { FormEvent } from "react";
 import type { CreateNoteInput } from "@random-knowledge/shared/notes";
-import { validateNoteInput } from "@random-knowledge/shared/notes-input";
+import { useNoteForm } from "@random-knowledge/shared/hooks/use-note-form";
 import { fieldClass } from "@/components/form/field";
 
 const chip = (active: boolean) =>
@@ -50,51 +50,30 @@ export function NoteForm({
   onSubmit: (input: CreateNoteInput) => Promise<void>;
   onCancel: () => void;
 }) {
-  const [title, setTitle] = useState(initial?.title ?? "");
-  const [tag, setTag] = useState(initial?.tag ?? "");
-  const [sourceUrl, setSourceUrl] = useState(initial?.source_url ?? "");
-  const [what, setWhat] = useState(initial?.what_it_said ?? "");
-  const [why, setWhy] = useState(initial?.why_it_matters ?? "");
-  const [application, setApplication] = useState(initial?.application ?? "");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { values, set, busy, error, submit } = useNoteForm(initial, onSubmit);
 
-  async function submit(e: FormEvent) {
+  function onFormSubmit(e: FormEvent) {
     e.preventDefault();
-    const result = validateNoteInput({ title, tag, source_url: sourceUrl, what_it_said: what, why_it_matters: why, application });
-    if (!result.ok) {
-      setError(result.error);
-      return;
-    }
-    setError(null);
-    setBusy(true);
-    try {
-      await onSubmit(result.input);
-    } catch (err) {
-      console.error("Failed to save note", err);
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setBusy(false);
-    }
+    void submit();
   }
 
   return (
-    <form onSubmit={submit} className="space-y-4">
+    <form onSubmit={onFormSubmit} className="space-y-4">
       <Field label="Title">
-        <input aria-label="Title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Note title…" className={fieldClass} />
+        <input aria-label="Title" value={values.title} onChange={(e) => set("title")(e.target.value)} placeholder="Note title…" className={fieldClass} />
       </Field>
       <Field label="What did it say?" hint="Markdown">
-        <textarea aria-label="What did it say?" value={what} onChange={(e) => setWhat(e.target.value)} rows={4} className={fieldClass} />
+        <textarea aria-label="What did it say?" value={values.what_it_said} onChange={(e) => set("what_it_said")(e.target.value)} rows={4} className={fieldClass} />
       </Field>
       <Field label="Why does it matter?" hint="Markdown">
-        <textarea aria-label="Why does it matter?" value={why} onChange={(e) => setWhy(e.target.value)} rows={3} className={fieldClass} />
+        <textarea aria-label="Why does it matter?" value={values.why_it_matters} onChange={(e) => set("why_it_matters")(e.target.value)} rows={3} className={fieldClass} />
       </Field>
       <Field label="How would you explain it?" hint="Markdown">
-        <textarea aria-label="How would you explain it?" value={application} onChange={(e) => setApplication(e.target.value)} rows={4} className={fieldClass} />
+        <textarea aria-label="How would you explain it?" value={values.application} onChange={(e) => set("application")(e.target.value)} rows={4} className={fieldClass} />
       </Field>
-      <TagField tag={tag} existingTags={existingTags} onChange={setTag} />
+      <TagField tag={values.tag} existingTags={existingTags} onChange={set("tag")} />
       <Field label="Source" hint="optional">
-        <input aria-label="Source URL" value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} placeholder="https://…" className={fieldClass} />
+        <input aria-label="Source URL" value={values.source_url} onChange={(e) => set("source_url")(e.target.value)} placeholder="https://…" className={fieldClass} />
       </Field>
 
       {error && <pre role="alert" className="whitespace-pre-wrap rounded-sm bg-rust-soft p-3 text-xs text-rust select-all">{error}</pre>}

@@ -1,6 +1,6 @@
 {
   "name": "@random-knowledge/shared",
-  "version": "1.38.3",
+  "version": "1.38.4",
   "private": true,
   "type": "module",
   "exports": {
@@ -16,6 +16,7 @@
     "./use-quiz-session": "./src/quiz-session/use-quiz-session.ts",
     "./use-article-card": "./src/use-article-card.ts",
     "./use-access-status": "./src/use-access-status.ts",
+    "./hooks/*": "./src/hooks/*.ts",
     "./use-daily-lesson": "./src/daily-lesson/use-daily-lesson.ts",
     "./paused-generation": "./src/paused-generation.ts",
     "./lesson-storage": "./src/lesson-storage.ts",

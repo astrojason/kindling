@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useArticleDraft } from "@random-knowledge/shared/hooks/use-article-draft";
 import type { CreateNoteInput } from "@random-knowledge/shared/notes";
 import { requestJson } from "@/lib/api-client";
 import { fieldClass } from "@/components/form/field";
@@ -8,24 +8,7 @@ import { fieldClass } from "@/components/form/field";
 
 /** Paste an article and let the AI draft a note from it: the pasted text becomes "What did it say?" exactly, and the AI drafts the rest; the draft is handed back for the user to review and edit. */
 export function DraftFromArticle({ getToken, onDraft }: { getToken: () => Promise<string>; onDraft: (draft: Partial<CreateNoteInput>) => void }) {
-  const [title, setTitle] = useState("");
-  const [text, setText] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function draft() {
-    setError(null);
-    setBusy(true);
-    try {
-      const result = await requestJson("/api/notes/draft", await getToken(), { method: "POST", body: JSON.stringify({ title: title.trim(), content: text.trim() }) });
-      onDraft({ title: title.trim(), tag: result.tag, what_it_said: result.what_it_said, why_it_matters: result.why_it_matters, application: result.application });
-    } catch (err) {
-      console.error("Failed to draft a note", err);
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setBusy(false);
-    }
-  }
+  const { title, setTitle, text, setText, busy, error, draft, ready } = useArticleDraft(requestJson, getToken, onDraft);
 
   return (
     <div className="space-y-3 rounded-sm border border-border p-3.5">
@@ -35,7 +18,7 @@ export function DraftFromArticle({ getToken, onDraft }: { getToken: () => Promis
       {error && <pre role="alert" className="whitespace-pre-wrap rounded-sm bg-rust-soft p-3 text-xs text-rust select-all">{error}</pre>}
       <button
         type="button"
-        disabled={busy || !title.trim() || !text.trim()}
+        disabled={busy || !ready}
         onClick={() => void draft()}
         className="rounded-button bg-accent px-3.5 py-1.5 text-sm font-extrabold text-accent-fg hover:opacity-85 disabled:opacity-50"
       >

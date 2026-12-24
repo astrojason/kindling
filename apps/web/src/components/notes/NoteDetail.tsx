@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Note } from "@random-knowledge/shared/notes";
@@ -9,6 +9,7 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useToast } from "@/components/Toast";
 import { decrementNoteCount, softDeleteNote } from "@/lib/notes-firestore";
 import { useStudyTimer } from "@/lib/useStudyTimer";
+import { useVisibleStudyTime } from "@/lib/useVisibleStudyTime";
 import { MarkdownBody } from "./MarkdownBody";
 import { PastSessions } from "./PastSessions";
 import { SavedSpeedReader } from "./SavedSpeedReader";
@@ -36,27 +37,8 @@ export function NoteDetail({ uid, note }: { uid: string; note: Note }) {
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
-  const { timer, flush } = useStudyTimer(uid, MAX_READING_SECONDS);
-
-  // Time on the note (reading, speed reading) counts toward the learning goal: counted while the tab is visible,
-  // saved when it is hidden or the page is left.
-  useEffect(() => {
-    function onVisibility() {
-      if (document.visibilityState === "hidden") {
-        timer.pause();
-        void flush();
-      } else {
-        timer.start();
-      }
-    }
-    if (document.visibilityState !== "hidden") timer.start();
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => {
-      document.removeEventListener("visibilitychange", onVisibility);
-      timer.pause();
-      void flush();
-    };
-  }, [timer, flush]);
+  // Time on the note (reading, speed reading) counts toward the learning goal.
+  useVisibleStudyTime(useStudyTimer(uid, MAX_READING_SECONDS));
 
   async function remove() {
     setDeleting(true);

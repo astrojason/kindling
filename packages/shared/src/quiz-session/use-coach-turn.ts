@@ -3,7 +3,7 @@ import type { Note, NoteMessage, NoteSession } from "../notes";
 import { parseSessionReply } from "../session-protocol";
 import { errorText, type QuizPlatform, type StudyClock } from "./types";
 
-export interface TurnInput {
+interface TurnInput {
   current: NoteSession;
   /** The conversation so far. */
   previous: NoteMessage[];

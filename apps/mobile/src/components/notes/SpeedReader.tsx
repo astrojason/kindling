@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import { useRsvpPlayback } from "@random-knowledge/shared/hooks/use-rsvp-playback";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { DEFAULT_WPM, focalIndex, stepWpm, tokenize } from "@random-knowledge/shared/rsvp";
 import { radius, useTheme } from "../../lib/theme";
@@ -11,35 +12,14 @@ export type SavedSpeed = { loading: boolean; data: number | null; error: string 
 export function SpeedReader({ text, onClose, saved }: { text: string; onClose: () => void; saved?: SavedSpeed }) {
   const theme = useTheme();
   const words = useMemo(() => tokenize(text), [text]);
-  const [index, setIndex] = useState(0);
-  const [playing, setPlaying] = useState(false);
   // The saved speed, until − or + changes it for this reading.
   const [chosen, setChosen] = useState<number | null>(null);
   const wpm = chosen ?? saved?.data ?? DEFAULT_WPM;
   const loading = saved?.loading ?? false;
-  const last = words.length - 1;
-  // Reaching the last word stops playback without an effect having to switch `playing` off.
-  const isPlaying = playing && index < last;
-
-  useEffect(() => {
-    if (!isPlaying) return;
-    const timer = setTimeout(() => setIndex((i) => i + 1), 60_000 / wpm);
-    return () => clearTimeout(timer);
-  }, [isPlaying, index, wpm]);
-
-  function togglePlay() {
-    if (words.length === 0 || loading) return;
-    if (isPlaying) {
-      setPlaying(false);
-      return;
-    }
-    if (index >= last) setIndex(0);
-    setPlaying(true);
-  }
+  const { index, isPlaying, progress, togglePlay, restart } = useRsvpPlayback(words.length, wpm, loading);
 
   const word = words[index] ?? "";
   const focal = focalIndex(word);
-  const progress = last > 0 ? Math.round((index / last) * 100) : words.length ? 100 : 0;
   const control = [styles.control, { borderColor: theme.border }];
 
   return (
@@ -72,7 +52,7 @@ export function SpeedReader({ text, onClose, saved }: { text: string; onClose: (
           </View>
           <Text style={{ color: theme.fgMuted, fontSize: 12, marginTop: 6 }}>{progress}%</Text>
           <View style={styles.controls}>
-            <Pressable accessibilityRole="button" accessibilityLabel="Restart" onPress={() => { setIndex(0); setPlaying(false); }} style={control}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Restart" onPress={restart} style={control}>
               <Text style={{ color: theme.fgMuted }}>⏮</Text>
             </Pressable>
             <Pressable accessibilityRole="button" accessibilityLabel={isPlaying ? "Pause" : "Play"} onPress={togglePlay} disabled={loading} style={[styles.control, styles.play, { borderColor: theme.accent }]}>

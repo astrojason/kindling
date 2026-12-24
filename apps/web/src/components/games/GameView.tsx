@@ -1,47 +1,17 @@
 "use client";
 
-import { baseDate } from "@/lib/lesson-plan";
-import { nowMs } from "@/lib/clock";
-import { useRef, useState } from "react";
+import { useGameResult } from "@random-knowledge/shared/hooks/use-game-result";
 import { OrderGame } from "@/components/games/OrderGame";
 import { PairsGame } from "@/components/games/PairsGame";
 import { TrueFalseGame } from "@/components/games/TrueFalseGame";
-import { addStats, markGamePlayed } from "@/lib/firestore";
+import * as store from "@/lib/firestore";
 import type { Game } from "@/lib/games";
-import { gameXp } from "@/lib/xp";
 
 const TITLES: Record<Game["kind"], string> = { pairs: "Match pairs", order: "Put in order", trueFalse: "True or false" };
-const MAX_SECONDS = 300;
 
 /** The bonus mini-game after a lesson: play once, then points and time are saved with visible progress and errors. */
 export function GameView({ uid, date, game, played, onPlayed }: { uid: string; date: string; game: Game; played: boolean; onPlayed: () => void }) {
-  const [phase, setPhase] = useState<"idle" | "playing" | "saving" | "done">(played ? "done" : "idle");
-  const [earned, setEarned] = useState<number | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const startedAt = useRef(0);
-
-  function start() {
-    startedAt.current = nowMs();
-    setPhase("playing");
-  }
-
-  async function finish(misses: number) {
-    const xp = gameXp(misses);
-    const seconds = Math.min(Math.round((nowMs() - startedAt.current) / 1000), MAX_SECONDS);
-    setPhase("saving");
-    setError(null);
-    try {
-      await addStats(uid, baseDate(date), { xp, seconds });
-      await markGamePlayed(uid, date);
-      setEarned(xp);
-      setPhase("done");
-      onPlayed();
-    } catch (err) {
-      console.error("Failed to save the mini-game result:", err);
-      setError(err instanceof Error ? err.message : "Could not save your game result.");
-      setPhase("playing");
-    }
-  }
+  const { phase, error, result, start, finish } = useGameResult(store, { uid, date, played, onPlayed });
 
   const seed = `${date}-${game.kind}`;
   return (
@@ -62,7 +32,7 @@ export function GameView({ uid, date, game, played, onPlayed }: { uid: string; d
       )}
       {phase === "saving" && <p role="status" className="text-sm font-bold text-fg-muted">Saving your points…</p>}
       {phase === "done" && (
-        <p role="status" className="text-sm font-bold text-success">{earned !== null ? `Nice! +${earned} points` : "You played today’s game."}</p>
+        <p role="status" className="text-sm font-bold text-success">{result}</p>
       )}
       {error && <pre role="alert" className="mt-3 whitespace-pre-wrap rounded-sm bg-rust-soft p-3 text-xs text-rust select-all">{error}</pre>}
     </section>

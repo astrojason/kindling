@@ -1,12 +1,9 @@
 import { plainMath } from "@random-knowledge/shared/math";
-import { useRef, useState } from "react";
+import { useCardReview } from "@random-knowledge/shared/hooks/use-card-review";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { CATEGORIES } from "@random-knowledge/shared/categories";
-import { rateCard } from "@random-knowledge/shared/srs";
 import type { ReviewCard, ReviewRating } from "@random-knowledge/shared/types";
-import { reviewXp } from "@random-knowledge/shared/xp";
-import { nowMs } from "@random-knowledge/shared/clock";
-import { addStats, saveReviewCard } from "../lib/firestore";
+import * as store from "../lib/firestore";
 import { radius, useTheme } from "../lib/theme";
 import { ErrorBox } from "./ErrorBox";
 import { Button } from "./ui";
@@ -17,56 +14,27 @@ const RATINGS: { rating: ReviewRating; label: string }[] = [
   { rating: "good", label: "Good" },
   { rating: "easy", label: "Easy" },
 ];
-const MAX_CARD_SECONDS = 120;
 
 /** Works through the due cards: think, show the answer, rate it. Each rating saves the card's new schedule and the points. */
 export function ReviewSession({ uid, today, cards }: { uid: string; today: string; cards: ReviewCard[] }) {
   const theme = useTheme();
-  // The day's picks can be recalculated while this is open, so the session keeps the ones it started with.
-  const [queue] = useState(cards);
-  const [index, setIndex] = useState(0);
-  const [revealed, setRevealed] = useState(false);
-  const [saving, setSaving] = useState<ReviewRating | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [earned, setEarned] = useState(0);
-  const shownAt = useRef(nowMs());
-  const card = queue[index];
-
-  async function rate(rating: ReviewRating) {
-    setSaving(rating);
-    setError(null);
-    try {
-      const seconds = Math.min(Math.round((nowMs() - shownAt.current) / 1000), MAX_CARD_SECONDS);
-      const xp = reviewXp(rating);
-      await saveReviewCard(uid, rateCard(card, rating, today));
-      await addStats(uid, today, { xp, seconds });
-      setEarned((total) => total + xp);
-      setRevealed(false);
-      shownAt.current = nowMs();
-      setIndex(index + 1);
-    } catch (err) {
-      console.error("Failed to save the review rating:", err);
-      setError(err instanceof Error ? err.message : "Could not save your rating.");
-    } finally {
-      setSaving(null);
-    }
-  }
+  const { card, position, total, revealed, reveal, saving, error, earned, rate } = useCardReview(store, { uid, today, cards });
 
   if (!card) {
     return (
       <View style={styles.done}>
         <Text style={{ color: theme.fgStrong, fontSize: 24, fontWeight: "800", marginBottom: 4 }}>All caught up</Text>
-        <Text style={{ color: theme.fgMuted, fontSize: 14 }}>You reviewed {queue.length} {queue.length === 1 ? "card" : "cards"} and earned {earned} points.</Text>
+        <Text style={{ color: theme.fgMuted, fontSize: 14 }}>You reviewed {total} {total === 1 ? "card" : "cards"} and earned {earned} points.</Text>
       </View>
     );
   }
 
   return (
     <View>
-      <Text style={{ color: theme.fgMuted, fontSize: 12, fontWeight: "700", marginBottom: 4 }}>Card {index + 1} of {queue.length} · {CATEGORIES[card.category]}</Text>
+      <Text style={{ color: theme.fgMuted, fontSize: 12, fontWeight: "700", marginBottom: 4 }}>Card {position} of {total} · {CATEGORIES[card.category]}</Text>
       <Text style={{ color: theme.fgStrong, fontSize: 20, fontWeight: "800", marginBottom: 16 }}>{plainMath(card.question)}</Text>
       {!revealed ? (
-        <Button title="Show answer" onPress={() => setRevealed(true)} />
+        <Button title="Show answer" onPress={reveal} />
       ) : (
         <>
           <Text style={[styles.answer, { backgroundColor: theme.correct, borderColor: theme.success, color: theme.fgStrong }]}>{plainMath(card.options[card.correctIndex])}</Text>

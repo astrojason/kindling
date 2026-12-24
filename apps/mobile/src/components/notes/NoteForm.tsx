@@ -1,7 +1,6 @@
-import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { CreateNoteInput } from "@random-knowledge/shared/notes";
-import { validateNoteInput } from "@random-knowledge/shared/notes-input";
+import { useNoteForm } from "@random-knowledge/shared/hooks/use-note-form";
 import { radius, useTheme } from "../../lib/theme";
 import { ErrorBox } from "../ErrorBox";
 import { Button } from "../ui";
@@ -22,50 +21,25 @@ export function NoteForm({
   onCancel: () => void;
 }) {
   const theme = useTheme();
-  const [title, setTitle] = useState(initial?.title ?? "");
-  const [tag, setTag] = useState(initial?.tag ?? "");
-  const [sourceUrl, setSourceUrl] = useState(initial?.source_url ?? "");
-  const [what, setWhat] = useState(initial?.what_it_said ?? "");
-  const [why, setWhy] = useState(initial?.why_it_matters ?? "");
-  const [application, setApplication] = useState(initial?.application ?? "");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function submit() {
-    const result = validateNoteInput({ title, tag, source_url: sourceUrl, what_it_said: what, why_it_matters: why, application });
-    if (!result.ok) {
-      setError(result.error);
-      return;
-    }
-    setError(null);
-    setBusy(true);
-    try {
-      await onSubmit(result.input);
-    } catch (err) {
-      console.error("Failed to save note", err);
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setBusy(false);
-    }
-  }
+  const { values, set, busy, error, submit } = useNoteForm(initial, onSubmit);
 
   return (
     <View>
-      <Field label="Title" value={title} onChangeText={setTitle} placeholder="Note title…" />
-      <Field label="What did it say?" hint="Markdown" value={what} onChangeText={setWhat} multiline />
-      <Field label="Why does it matter?" hint="Markdown" value={why} onChangeText={setWhy} multiline />
-      <Field label="How would you explain it?" hint="Markdown" value={application} onChangeText={setApplication} multiline />
+      <Field label="Title" value={values.title} onChangeText={set("title")} placeholder="Note title…" />
+      <Field label="What did it say?" hint="Markdown" value={values.what_it_said} onChangeText={set("what_it_said")} multiline />
+      <Field label="Why does it matter?" hint="Markdown" value={values.why_it_matters} onChangeText={set("why_it_matters")} multiline />
+      <Field label="How would you explain it?" hint="Markdown" value={values.application} onChangeText={set("application")} multiline />
       {existingTags.length > 0 && (
         <View style={styles.chips}>
           {existingTags.map((t) => (
-            <Pressable key={t} accessibilityRole="button" accessibilityState={{ selected: tag === t }} onPress={() => setTag(t)} style={[styles.chip, { backgroundColor: tag === t ? theme.accent : "transparent", borderColor: tag === t ? theme.accent : theme.border }]}>
-              <Text style={{ color: tag === t ? theme.accentFg : theme.fgMuted, fontSize: 12, fontWeight: "700" }}>{t}</Text>
+            <Pressable key={t} accessibilityRole="button" accessibilityState={{ selected: values.tag === t }} onPress={() => set("tag")(t)} style={[styles.chip, { backgroundColor: values.tag === t ? theme.accent : "transparent", borderColor: values.tag === t ? theme.accent : theme.border }]}>
+              <Text style={{ color: values.tag === t ? theme.accentFg : theme.fgMuted, fontSize: 12, fontWeight: "700" }}>{t}</Text>
             </Pressable>
           ))}
         </View>
       )}
-      <Field label="Tag" value={tag} onChangeText={setTag} placeholder="Enter a tag…" autoCapitalize="none" />
-      <Field label="Source" hint="optional" value={sourceUrl} onChangeText={setSourceUrl} placeholder="https://…" autoCapitalize="none" keyboardType="url" />
+      <Field label="Tag" value={values.tag} onChangeText={set("tag")} placeholder="Enter a tag…" autoCapitalize="none" />
+      <Field label="Source" hint="optional" value={values.source_url} onChangeText={set("source_url")} placeholder="https://…" autoCapitalize="none" keyboardType="url" />
 
       {error && <ErrorBox message={error} />}
       <View style={styles.actions}>
