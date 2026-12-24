@@ -1,7 +1,8 @@
 import { getApp, getApps, initializeApp } from "firebase/app";
-import { getAuth, getReactNativePersistence, initializeAuth, type Auth } from "@firebase/auth";
+import { getAuth, getReactNativePersistence, initializeAuth } from "@firebase/auth";
 import { initializeFirestore } from "firebase/firestore";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { initializeOrReuseAuth } from "@random-knowledge/shared/auth-init";
 
 const firebaseConfig = {
   apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY,
@@ -14,18 +15,11 @@ const firebaseConfig = {
 
 const firebaseApp = getApps().length ? getApp() : initializeApp(firebaseConfig);
 
-// initializeAuth throws if called twice against the same app (e.g. Fast
-// Refresh re-running this module), so fall back to the already-initialized
-// instance rather than crashing.
-let auth: Auth;
-try {
-  auth = initializeAuth(firebaseApp, {
-    persistence: getReactNativePersistence(AsyncStorage),
-  });
-} catch {
-  auth = getAuth(firebaseApp);
-}
-export { auth };
+// Fast Refresh re-runs this module against the same app, so reuse the instance then.
+export const auth = initializeOrReuseAuth(
+  () => initializeAuth(firebaseApp, { persistence: getReactNativePersistence(AsyncStorage) }),
+  () => getAuth(firebaseApp)
+);
 
 // React Native's networking layer doesn't support the streaming transport
 // Firestore prefers, so long-polling has to be requested explicitly.

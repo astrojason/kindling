@@ -64,8 +64,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = async () => {
     setError(null);
+    // A Google failure is reported but must not keep the person signed in to the app.
     try {
-      await GoogleSignin.signOut().catch(() => undefined);
+      await GoogleSignin.signOut();
+    } catch (err) {
+      console.error("Google sign-out failed", err);
+      setError(err instanceof Error ? err.message : "Google sign-out failed");
+    }
+    try {
       await firebaseSignOut(auth);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Sign-out failed");

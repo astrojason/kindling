@@ -1,6 +1,6 @@
 {
   "name": "@random-knowledge/shared",
-  "version": "1.37.0",
+  "version": "1.37.1",
   "private": true,
   "type": "module",
   "exports": {
@@ -12,6 +12,7 @@
     "./streak": "./src/streak.ts",
     "./date": "./src/date.ts",
     "./auth-guard": "./src/auth-guard.ts",
+    "./auth-init": "./src/auth-init.ts",
     "./paused-generation": "./src/paused-generation.ts",
     "./lesson-storage": "./src/lesson-storage.ts",
     "./share": "./src/share.ts",
