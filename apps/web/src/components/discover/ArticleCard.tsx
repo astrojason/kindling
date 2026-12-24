@@ -6,16 +6,19 @@ import type { DiscoverArticle } from "@random-knowledge/shared/discover";
 import type { CreateNoteInput } from "@random-knowledge/shared/notes";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { NoteForm } from "@/components/notes/NoteForm";
-import { ArticleActions, type ArticleStage } from "./ArticleActions";
+import { useArticleCard } from "@random-knowledge/shared/use-article-card";
+import { ArticleActions } from "./ArticleActions";
 import { ArticleDetails } from "./ArticleDetails";
 import { ArticleCategories } from "./ArticleCategories";
 import { useToast } from "@/components/Toast";
 import { requestJson } from "@/lib/api-client";
 import { createNote, incrementNotesStats } from "@/lib/notes-firestore";
 
-type Stage = ArticleStage;
-
-const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
+const platform = {
+  requestJson: (...args: Parameters<typeof requestJson>) => requestJson(...args),
+  createNote: (...args: Parameters<typeof createNote>) => createNote(...args),
+  incrementNotesStats: (...args: Parameters<typeof incrementNotesStats>) => incrementNotesStats(...args),
+};
 const errorClass = "whitespace-pre-wrap rounded-sm bg-rust-soft p-3 text-xs text-rust select-all";
 
 /**
@@ -28,28 +31,12 @@ const errorClass = "whitespace-pre-wrap rounded-sm bg-rust-soft p-3 text-xs text
 export function ArticleCard({ article, uid, getToken, onDone, onOpenArticle, onCategoryRemoved }: { article: DiscoverArticle; uid: string; getToken: () => Promise<string>; onDone: (articleId: number) => void; onOpenArticle: () => void; onCategoryRemoved: (articleId: number, category: string) => void }) {
   const router = useRouter();
   const toast = useToast();
-  const [stage, setStage] = useState<Stage>("idle");
-  const [error, setError] = useState<string | null>(null);
-  const [readRecorded, setReadRecorded] = useState(false);
-  const [text, setText] = useState<string | null>(null);
-  const [categories, setCategories] = useState(article.categories);
+  const card = useArticleCard(platform, { article, uid, getToken });
   const [confirming, setConfirming] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-
-  const markRead = async () => requestJson("/api/discover/mark-read", await getToken(), { method: "POST", body: JSON.stringify({ articleId: article.id }) });
+  const deleting = card.stage === "deleting";
 
   async function markAsRead() {
-    setStage("marking");
-    setError(null);
-    try {
-      await markRead();
-      onDone(article.id);
-    } catch (err) {
-      console.error("Failed to mark an article read", err);
-      setError(message(err));
-      setStage("idle");
-    }
+    if (await card.markAsRead()) onDone(article.id);
   }
 
   async function makeNote() {
@@ -58,62 +45,21 @@ export function ArticleCard({ article, uid, getToken, onDone, onOpenArticle, onC
       onOpenArticle();
       window.open(article.url, "_blank", "noopener,noreferrer");
     }
-    setError(null);
-    if (!readRecorded) {
-      setStage("marking-read");
-      try {
-        await markRead();
-        setReadRecorded(true);
-      } catch (err) {
-        console.error("Failed to record the article's read date", err);
-        setError(`Could not mark the article read: ${message(err)}`);
-        setStage("idle");
-        return;
-      }
-    }
-    if (text === null) {
-      setStage("fetching");
-      try {
-        const result = (await requestJson("/api/discover/ingest", await getToken(), { method: "POST", body: JSON.stringify({ articleId: article.id }) })) as { content: string };
-        setText(result.content);
-      } catch (err) {
-        // Not a dead end: the form still opens, and the text can be pasted into "What did it say?".
-        console.error("Failed to fetch an article's text", err);
-        setError(`Could not fetch the article's text: ${message(err)}`);
-      }
-    }
-    setStage("writing");
+    await card.prepareNote();
   }
 
   async function save(input: CreateNoteInput) {
-    const id = await createNote(uid, input);
-    const warnings: string[] = [];
-    try {
-      await incrementNotesStats(uid, { total_notes: 1 });
-    } catch (err) {
-      console.error("Failed to update the notes count", err);
-      warnings.push(`Note saved, but its count could not be updated: ${message(err)}.`);
-    }
-    toast(warnings.length > 0 ? warnings.join(" ") : "Note saved.");
+    const { id, notice } = await card.save(input);
+    toast(notice);
     onDone(article.id);
     router.push(`/notes/${id}`);
   }
 
   async function deleteArticle() {
-    setDeleting(true);
-    setDeleteError(null);
-    try {
-      await requestJson("/api/discover/delete-article", await getToken(), { method: "POST", body: JSON.stringify({ articleId: article.id }) });
-      toast(`Deleted “${article.title}” from your articles.`);
-      onDone(article.id);
-    } catch (err) {
-      console.error("Failed to delete an article", err);
-      setDeleteError(message(err));
-      setDeleting(false);
-    }
+    if (!(await card.remove())) return;
+    toast(`Deleted “${article.title}” from your articles.`);
+    onDone(article.id);
   }
-
-  const working = stage === "marking" || stage === "marking-read" || stage === "fetching";
 
   return (
     // Always five rows (title, details, summary, keywords, actions), an empty one taking no height, so that on wide
@@ -122,22 +68,22 @@ export function ArticleCard({ article, uid, getToken, onDone, onOpenArticle, onC
       <a href={article.url} target="_blank" rel="noopener noreferrer" onClick={onOpenArticle} className="text-sm font-bold text-fg-strong underline-offset-2 hover:underline lg:justify-self-start">{article.title}</a>
       <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-fg-muted">
         {article.readingTime > 0 && <span>{article.readingTime} min</span>}
-        <ArticleCategories articleId={article.id} title={article.title} categories={categories} getToken={getToken} onRemoved={(category) => {
-          setCategories((all) => all.filter((c) => c !== category));
+        <ArticleCategories articleId={article.id} title={article.title} categories={card.categories} getToken={getToken} onRemoved={(category) => {
+          card.removeCategory(category);
           onCategoryRemoved(article.id, category);
         }} />
       </p>
       <ArticleDetails summary={article.summary} keywords={article.keywords} />
 
       <div>
-        {error && <pre role="alert" className={`mt-3 ${errorClass}`}>{error}</pre>}
+        {card.error && !confirming && <pre role="alert" className={`mt-3 ${errorClass}`}>{card.error}</pre>}
 
-        {stage === "writing" ? (
+        {card.stage === "writing" ? (
           <div className="mt-4 border-t border-border pt-4">
-            <NoteForm initial={{ title: article.title, source_url: article.url, what_it_said: text ?? "" }} submitLabel="Save note" onSubmit={save} onCancel={() => setStage("idle")} />
+            <NoteForm initial={{ title: article.title, source_url: article.url, what_it_said: card.text ?? "" }} submitLabel="Save note" onSubmit={save} onCancel={card.closeForm} />
           </div>
         ) : (
-          <ArticleActions stage={stage} working={working} onMakeNote={() => void makeNote()} onMarkRead={() => void markAsRead()} onSkip={() => onDone(article.id)} onDelete={() => { setDeleteError(null); setConfirming(true); }} />
+          <ArticleActions stage={card.stage} working={card.working && !deleting} onMakeNote={() => void makeNote()} onMarkRead={() => void markAsRead()} onSkip={() => onDone(article.id)} onDelete={() => setConfirming(true)} />
         )}
         {confirming && (
           <ConfirmDialog
@@ -146,7 +92,7 @@ export function ArticleCard({ article, uid, getToken, onDone, onOpenArticle, onC
             confirmLabel="Delete article"
             busy={deleting}
             busyLabel="Deleting…"
-            error={deleteError}
+            error={card.error}
             onConfirm={() => void deleteArticle()}
             onCancel={() => setConfirming(false)}
           />

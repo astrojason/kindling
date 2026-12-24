@@ -1,4 +1,4 @@
-export type ArticleStage = "idle" | "marking" | "marking-read" | "fetching" | "writing";
+import type { ArticleStage } from "@random-knowledge/shared/use-article-card";
 
 const primary = "rounded-button border-2 border-accent bg-accent px-3 py-1.5 text-sm font-extrabold text-accent-fg hover:opacity-85 disabled:opacity-50";
 const secondary = "rounded-button border-2 border-border px-3 py-1.5 text-sm font-extrabold text-fg-muted hover:border-accent disabled:opacity-50";

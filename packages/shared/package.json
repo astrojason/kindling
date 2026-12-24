@@ -1,6 +1,6 @@
 {
   "name": "@random-knowledge/shared",
-  "version": "1.38.1",
+  "version": "1.38.2",
   "private": true,
   "type": "module",
   "exports": {
@@ -14,6 +14,7 @@
     "./auth-guard": "./src/auth-guard.ts",
     "./auth-init": "./src/auth-init.ts",
     "./use-quiz-session": "./src/quiz-session/use-quiz-session.ts",
+    "./use-article-card": "./src/use-article-card.ts",
     "./use-daily-lesson": "./src/daily-lesson/use-daily-lesson.ts",
     "./paused-generation": "./src/paused-generation.ts",
     "./lesson-storage": "./src/lesson-storage.ts",
