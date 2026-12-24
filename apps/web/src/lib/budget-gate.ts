@@ -14,10 +14,15 @@ export async function tokenBudgetGate(): Promise<NextResponse | null> {
     }
     return null;
   } catch (err) {
-    console.error("Token budget check failed", err);
-    const message = err instanceof TokenTrackerError ? err.message : `Could not check the token budget: ${err instanceof Error ? err.message : String(err)}`;
-    return NextResponse.json({ error: message }, { status: 503 });
+    return budgetCheckFailed(err, "Token budget check failed");
   }
+}
+
+/** The response when the tracker can't say how much was spent. */
+export function budgetCheckFailed(err: unknown, context: string): NextResponse {
+  console.error(context, err);
+  const message = err instanceof TokenTrackerError ? err.message : `Could not check the token budget: ${err instanceof Error ? err.message : String(err)}`;
+  return NextResponse.json({ error: message }, { status: 503 });
 }
 
 /** Reports spent tokens. A failed report is logged but never fails the answer the user already received. */

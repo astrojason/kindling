@@ -1,3 +1,4 @@
+import { readJsonBody } from "@/lib/request-body";
 import { NextResponse } from "next/server";
 import { authorizeAppUser } from "@/lib/api-auth";
 import { getNoteSettingsAdmin } from "@/lib/firebase-admin";
@@ -35,4 +36,21 @@ export function discoverFailure(err: unknown, action: string): NextResponse {
   if (err instanceof ArticleNotFoundError || err instanceof CategoryNotFoundError || err instanceof NotInCategoryError) return NextResponse.json({ error: err.message }, { status: 404 });
   console.error(`Discover: ${action} failed`, err);
   return NextResponse.json({ error: message(err) }, { status: 502 });
+}
+
+interface ArticleRequest<Body> {
+  articlesAppUid: string;
+  articleId: number;
+  body: Body;
+}
+
+/** The checks every per-article route starts with: who is asking, a JSON body, and which article. */
+export async function readArticleRequest<Body extends object = object>(request: Request): Promise<ArticleRequest<Body> | NextResponse> {
+  const authorized = await authorizeDiscover(request);
+  if (authorized instanceof NextResponse) return authorized;
+  const body = await readJsonBody<Body & { articleId?: unknown }>(request);
+  if (body instanceof NextResponse) return body;
+  const articleId = parseArticleId(body?.articleId);
+  if (articleId === null) return NextResponse.json({ error: "articleId must be a positive whole number" }, { status: 400 });
+  return { articlesAppUid: authorized.articlesAppUid, articleId, body };
 }

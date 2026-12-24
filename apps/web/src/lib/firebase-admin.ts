@@ -51,20 +51,25 @@ export async function listGrantedUserIds(): Promise<string[]> {
   return snap.docs.map((d) => d.id);
 }
 
-/**
- * Superadmins and admins reach the app through their auth claim, not a granted access request, so
- * listGrantedUserIds never includes them. Reads every Auth account, which is fine at this app's size.
- */
-export async function listPrivilegedUserIds(): Promise<string[]> {
+/** Reads every Auth account, which is fine at this app's size. */
+async function listUserIdsWithClaims(matches: (claims: Record<string, unknown> | undefined) => boolean): Promise<string[]> {
   const auth = getAuth(getAdminApp());
   const uids: string[] = [];
   let pageToken: string | undefined;
   do {
     const page = await auth.listUsers(1000, pageToken);
-    uids.push(...page.users.filter((user) => user.customClaims?.superadmin === true || user.customClaims?.admin === true).map((user) => user.uid));
+    uids.push(...page.users.filter((user) => matches(user.customClaims)).map((user) => user.uid));
     pageToken = page.pageToken;
   } while (pageToken);
   return uids;
+}
+
+/**
+ * Superadmins and admins reach the app through their auth claim, not a granted access request, so
+ * listGrantedUserIds never includes them.
+ */
+export async function listPrivilegedUserIds(): Promise<string[]> {
+  return listUserIdsWithClaims((claims) => claims?.superadmin === true || claims?.admin === true);
 }
 
 /**
@@ -90,15 +95,7 @@ export async function releaseAccessNotificationAdmin(uid: string, reason: string
 
 /** Every account holding the `admin` claim, for the superadmin's role screen. */
 export async function listAdminUserIds(): Promise<string[]> {
-  const auth = getAuth(getAdminApp());
-  const uids: string[] = [];
-  let pageToken: string | undefined;
-  do {
-    const page = await auth.listUsers(1000, pageToken);
-    uids.push(...page.users.filter((user) => user.customClaims?.admin === true).map((user) => user.uid));
-    pageToken = page.pageToken;
-  } while (pageToken);
-  return uids;
+  return listUserIdsWithClaims((claims) => claims?.admin === true);
 }
 
 /** An account's custom claims; throws (code auth/user-not-found) when the account does not exist. */

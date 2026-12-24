@@ -145,10 +145,14 @@ export async function updateArticleContent(articlesAppUid: string, articleId: nu
   if (result.rowsAffected === 0) throw new ArticleNotFoundError(articleId);
 }
 
-/** Idempotent: records the article as read for this owner, and refuses one that is not theirs. */
-export async function markArticleRead(articlesAppUid: string, articleId: number): Promise<void> {
+async function assertOwnedArticle(articlesAppUid: string, articleId: number): Promise<void> {
   const owned = await getClient().execute({ sql: "SELECT COUNT(*) as count FROM article WHERE id = ? AND created_by_uid = ?", args: [articleId, articlesAppUid] });
   if (Number(owned.rows[0]?.count ?? 0) === 0) throw new ArticleNotFoundError(articleId);
+}
+
+/** Idempotent: records the article as read for this owner, and refuses one that is not theirs. */
+export async function markArticleRead(articlesAppUid: string, articleId: number): Promise<void> {
+  await assertOwnedArticle(articlesAppUid, articleId);
 
   const existing = await getClient().execute({ sql: "SELECT COUNT(*) as count FROM user_article_read WHERE article_id = ? AND created_by_uid = ?", args: [articleId, articlesAppUid] });
   if (Number(existing.rows[0]?.count ?? 0) > 0) return;
@@ -166,8 +170,7 @@ const ARTICLE_DEPENDENTS = ["processing_queue", "user_dashboard", "user_article_
 
 /** Deletes one of the owner's articles for good, with its read date, categories, notes and queue entries, in one transaction. */
 export async function deleteArticle(articlesAppUid: string, articleId: number): Promise<void> {
-  const owned = await getClient().execute({ sql: "SELECT COUNT(*) as count FROM article WHERE id = ? AND created_by_uid = ?", args: [articleId, articlesAppUid] });
-  if (Number(owned.rows[0]?.count ?? 0) === 0) throw new ArticleNotFoundError(articleId);
+  await assertOwnedArticle(articlesAppUid, articleId);
   await getClient().batch([
     ...ARTICLE_DEPENDENTS.map((table) => ({ sql: `DELETE FROM ${table} WHERE article_id = ?`, args: [articleId] })),
     { sql: "DELETE FROM article WHERE id = ? AND created_by_uid = ?", args: [articleId, articlesAppUid] },
@@ -184,8 +187,7 @@ export class NotInCategoryError extends Error {
 
 /** Takes one of the owner's categories off one of their articles; the article and the category both stay. */
 export async function removeArticleCategory(articlesAppUid: string, articleId: number, name: string): Promise<void> {
-  const owned = await getClient().execute({ sql: "SELECT COUNT(*) as count FROM article WHERE id = ? AND created_by_uid = ?", args: [articleId, articlesAppUid] });
-  if (Number(owned.rows[0]?.count ?? 0) === 0) throw new ArticleNotFoundError(articleId);
+  await assertOwnedArticle(articlesAppUid, articleId);
   const found = await getClient().execute({ sql: "SELECT id FROM user_article_category WHERE name = ? AND created_by_uid = ?", args: [name, articlesAppUid] });
   const row = found.rows[0];
   if (!row) throw new CategoryNotFoundError(name);

@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { authorizeAppUser } from "@/lib/api-auth";
-import { reportTokens, tokenBudgetGate } from "@/lib/budget-gate";
+import { budgetCheckFailed, reportTokens, tokenBudgetGate } from "@/lib/budget-gate";
 import { buildFollowUpPrompt, buildSystemPrompt, type NoteContext } from "@/lib/notes-prompts";
 import { getOpenAI, NOTES_MODEL } from "@/lib/openai-client";
-import { hasTokensRemaining, OPTIONAL_FEATURE_MIN_REMAINING, TokenTrackerError } from "@/lib/token-budget";
+import { readJsonBody } from "@/lib/request-body";
+import { hasTokensRemaining, OPTIONAL_FEATURE_MIN_REMAINING } from "@/lib/token-budget";
 
 export const dynamic = "force-dynamic";
 
@@ -39,9 +40,7 @@ async function followUpsAllowed(): Promise<boolean | NextResponse> {
   try {
     return await hasTokensRemaining(OPTIONAL_FEATURE_MIN_REMAINING);
   } catch (err) {
-    console.error("Note chat: couldn't check today's token usage for follow-ups", err);
-    const message = err instanceof TokenTrackerError ? err.message : `Could not check the token budget: ${err instanceof Error ? err.message : String(err)}`;
-    return NextResponse.json({ error: message }, { status: 503 });
+    return budgetCheckFailed(err, "Note chat: couldn't check today's token usage for follow-ups");
   }
 }
 
@@ -59,12 +58,8 @@ export async function POST(request: Request) {
   const authorized = await authorizeAppUser(request);
   if (authorized instanceof NextResponse) return authorized;
 
-  let body: { noteContext?: unknown; messages?: unknown; followUp?: unknown };
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
-  }
+  const body = await readJsonBody<{ noteContext?: unknown; messages?: unknown; followUp?: unknown }>(request);
+  if (body instanceof NextResponse) return body;
   const noteContext = parseNoteContext(body.noteContext);
   if (!noteContext) return NextResponse.json({ error: "Missing or invalid noteContext" }, { status: 400 });
   const messages = parseMessages(body.messages ?? []);

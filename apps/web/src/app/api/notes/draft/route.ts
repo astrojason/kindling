@@ -3,6 +3,7 @@ import { authorizeAppUser } from "@/lib/api-auth";
 import { reportTokens, tokenBudgetGate } from "@/lib/budget-gate";
 import { buildDraftPrompt } from "@/lib/notes-prompts";
 import { getOpenAI, NOTES_MODEL } from "@/lib/openai-client";
+import { readJsonBody } from "@/lib/request-body";
 
 export const dynamic = "force-dynamic";
 
@@ -20,12 +21,8 @@ export async function POST(request: Request) {
   const authorized = await authorizeAppUser(request);
   if (authorized instanceof NextResponse) return authorized;
 
-  let body: { title?: unknown; content?: unknown; summary?: unknown };
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
-  }
+  const body = await readJsonBody<{ title?: unknown; content?: unknown; summary?: unknown }>(request);
+  if (body instanceof NextResponse) return body;
   const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
   const title = text(body.title);
   const article = text(body.content) || text(body.summary);
