@@ -8,6 +8,15 @@ import { useAuth } from "@/lib/auth-context";
 import { hasAppAccess } from "@/lib/auth-guard";
 import { useAccessStatus } from "@/lib/useAccessStatus";
 
+function AccessCheckFailed({ message }: { message: string }) {
+  return (
+    <div className="flex min-h-screen flex-col items-center justify-center gap-3 p-4">
+      <pre role="alert" className="max-w-lg whitespace-pre-wrap rounded-sm bg-rust-soft p-3 text-xs text-rust select-all">Could not check your access: {message}</pre>
+      <button type="button" onClick={() => window.location.reload()} className="rounded-button border-2 border-border px-3 py-1.5 text-sm font-extrabold text-fg-muted hover:border-accent">Try again</button>
+    </div>
+  );
+}
+
 // `user` is null both for a signed-out visitor and while Firebase Auth is still
 // restoring a session, so the signed-out page is rendered underneath but
 // covered by a loading overlay until auth reports. It stays in the DOM so
@@ -15,7 +24,7 @@ import { useAccessStatus } from "@/lib/useAccessStatus";
 // HTML. After that, a blocking spinner covers waiting on the user's access status.
 export function AccessGate({ children, signedOut = <LandingPage /> }: { children: ReactNode; signedOut?: ReactNode }) {
   const { user, claims, loading: authLoading } = useAuth();
-  const { status, loading } = useAccessStatus(user, claims);
+  const { status, loading, error } = useAccessStatus(user, claims);
 
   if (!user && authLoading) {
     // Firebase Auth is still restoring the session. The signed-out page stays in
@@ -40,6 +49,8 @@ export function AccessGate({ children, signedOut = <LandingPage /> }: { children
       </div>
     );
   }
+
+  if (status === null && error) return <AccessCheckFailed message={error} />;
 
   if (!hasAppAccess(status ?? "pending")) {
     return <AccessPending status={status === "revoked" ? "revoked" : "pending"} />;

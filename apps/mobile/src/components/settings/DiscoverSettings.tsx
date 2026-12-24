@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { addKeyword } from "@random-knowledge/shared/notes-input";
+import { useLoadedValue, useSave } from "../../hooks/useLoadedValue";
 import { getNoteSettings, updateNoteSettings } from "../../lib/notes-firestore";
 import { radius, useTheme } from "../../lib/theme";
 import { ErrorBox } from "../ErrorBox";
@@ -8,31 +9,16 @@ import { LoadingView } from "../LoadingView";
 import { Field } from "../notes/Field";
 import { Button } from "../ui";
 import { KeywordSuggestions } from "./KeywordSuggestions";
+import { SaveResult } from "./SettingParts";
 
 type Settings = { articlesAppUid: string | null; interestKeywords: string[] };
 
 /** Which articles account Discover reads, and the keywords that pick which unread articles to suggest. */
 export function DiscoverSettings({ uid, getToken }: { uid: string; getToken: () => Promise<string> }) {
-  const [loaded, setLoaded] = useState<{ settings?: Settings; error?: string } | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    getNoteSettings(uid)
-      .then((settings) => {
-        if (!cancelled) setLoaded({ settings });
-      })
-      .catch((err) => {
-        console.error("Failed to load the Discover settings", err);
-        if (!cancelled) setLoaded({ error: err instanceof Error ? err.message : String(err) });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [uid]);
-
+  const { loaded } = useLoadedValue<Settings>(uid, () => getNoteSettings(uid), "the Discover settings");
   if (!loaded) return <LoadingView text="Loading Discover settings" />;
-  if (loaded.error || !loaded.settings) return <ErrorBox message={loaded.error ?? "Could not load the Discover settings."} />;
-  return <DiscoverForm uid={uid} getToken={getToken} initial={loaded.settings} />;
+  if (!loaded.value) return <ErrorBox message={loaded.error ?? "Could not load the Discover settings."} />;
+  return <DiscoverForm uid={uid} getToken={getToken} initial={loaded.value} />;
 }
 
 function DiscoverForm({ uid, getToken, initial }: { uid: string; getToken: () => Promise<string>; initial: Settings }) {
@@ -40,9 +26,7 @@ function DiscoverForm({ uid, getToken, initial }: { uid: string; getToken: () =>
   const [articlesAppUid, setArticlesAppUid] = useState(initial.articlesAppUid ?? "");
   const [keywords, setKeywords] = useState(initial.interestKeywords);
   const [draft, setDraft] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
+  const { saving, saved, error, save: runSave } = useSave("the Discover settings");
   // Suggestions come from the saved account, so they follow the field only once it is saved.
   const [savedAccount, setSavedAccount] = useState(initial.articlesAppUid);
 
@@ -51,22 +35,12 @@ function DiscoverForm({ uid, getToken, initial }: { uid: string; getToken: () =>
     setDraft("");
   }
 
-  async function save() {
-    setSaving(true);
-    setError(null);
-    setSaved(false);
-    try {
+  const save = () =>
+    runSave(async () => {
       const account = articlesAppUid.trim() || null;
       await updateNoteSettings(uid, { articlesAppUid: account, interestKeywords: keywords });
       setSavedAccount(account);
-      setSaved(true);
-    } catch (err) {
-      console.error("Failed to save the Discover settings", err);
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setSaving(false);
-    }
-  }
+    }, "Discover settings saved.");
 
   return (
     <View>
@@ -90,8 +64,7 @@ function DiscoverForm({ uid, getToken, initial }: { uid: string; getToken: () =>
         <Button title="Add" variant="secondary" onPress={() => add()} />
         <Button title={saving ? "Saving…" : "Save"} onPress={() => void save()} disabled={saving} />
       </View>
-      {saved && <Text accessibilityRole="alert" style={{ color: theme.success, fontSize: 13, fontWeight: "700", marginTop: 8 }}>Discover settings saved.</Text>}
-      {error && <ErrorBox message={error} />}
+      <SaveResult saved={saved} error={error} />
     </View>
   );
 }

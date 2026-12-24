@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { CATEGORIES, CATEGORY_KEYS, type CategoryKey } from "@random-knowledge/shared/categories";
+import { useLoadedValue } from "../../hooks/useLoadedValue";
 import { getSelectedCategories, setSelectedCategories } from "../../lib/firestore";
 import { radius, useTheme } from "../../lib/theme";
 import { CategoryPicker } from "../CategoryPicker";
@@ -12,29 +13,17 @@ import { LoadingView } from "../LoadingView";
  * with a filter. Someone who has never chosen starts with all of them.
  */
 export function CategorySettings({ uid }: { uid: string }) {
-  const theme = useTheme();
-  const [loaded, setLoaded] = useState<{ categories?: CategoryKey[]; error?: string } | null>(null);
-  const [editing, setEditing] = useState(false);
-  const [saved, setSaved] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    getSelectedCategories(uid)
-      .then((categories) => {
-        if (!cancelled) setLoaded({ categories: categories ?? CATEGORY_KEYS });
-      })
-      .catch((err) => {
-        console.error("Failed to load the categories", err);
-        if (!cancelled) setLoaded({ error: err instanceof Error ? err.message : String(err) });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [uid]);
+  const { loaded, setValue } = useLoadedValue(uid, async () => (await getSelectedCategories(uid)) ?? CATEGORY_KEYS, "the categories");
 
   if (!loaded) return <LoadingView text="Loading your categories" />;
-  if (loaded.error || !loaded.categories) return <ErrorBox message={loaded.error ?? "Could not load your categories."} />;
-  const categories = loaded.categories;
+  if (!loaded.value) return <ErrorBox message={loaded.error ?? "Could not load your categories."} />;
+  return <CategorySummary uid={uid} categories={loaded.value} onSaved={setValue} />;
+}
+
+function CategorySummary({ uid, categories, onSaved }: { uid: string; categories: CategoryKey[]; onSaved: (categories: CategoryKey[]) => void }) {
+  const theme = useTheme();
+  const [editing, setEditing] = useState(false);
+  const [saved, setSaved] = useState(false);
   const all = categories.length === CATEGORY_KEYS.length;
 
   return (
@@ -72,7 +61,7 @@ export function CategorySettings({ uid }: { uid: string }) {
             onCancel={() => setEditing(false)}
             onSave={async (next) => {
               await setSelectedCategories(uid, next);
-              setLoaded({ categories: next });
+              onSaved(next);
               setEditing(false);
               setSaved(true);
             }}

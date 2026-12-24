@@ -17,11 +17,11 @@ vi.mock("@/components/LandingPage", () => ({ LandingPage: () => "Public landing 
 
 beforeEach(() => {
   vi.mocked(useAuth).mockReturnValue({ user: { uid: "reader", email: "reader@example.com" }, claims: {}, loading: false, signOut: vi.fn() } as unknown as ReturnType<typeof useAuth>);
-  vi.mocked(useAccessStatus).mockReturnValue({ status: "pending", loading: false });
+  vi.mocked(useAccessStatus).mockReturnValue({ status: "pending", loading: false, error: null });
 });
 
 it("shows the public page while signed-out auth initializes", () => {
-  vi.mocked(useAuth).mockReturnValue({ ...useAuth(), user: null, loading: true });
+  vi.mocked(useAuth).mockReturnValue({ ...useAuth(), user: null, loading: true, error: null });
   const html = renderToStaticMarkup(createElement(Home));
   expect(html).toContain("Public landing page");
   // An overlay covers it until Firebase Auth reports, so a returning user never sees the landing page flash.
@@ -31,18 +31,18 @@ it("shows the public page while signed-out auth initializes", () => {
 });
 
 it("shows only the public page, with no overlay, once auth has resolved to signed out", () => {
-  vi.mocked(useAuth).mockReturnValue({ ...useAuth(), user: null, loading: false });
+  vi.mocked(useAuth).mockReturnValue({ ...useAuth(), user: null, loading: false, error: null });
   expect(renderToStaticMarkup(createElement(Home))).toBe("Public landing page");
 });
 
 it.each(["pending", "revoked", "granted"] as const)("renders the home access state %s", (status) => {
-  vi.mocked(useAccessStatus).mockReturnValue({ status, loading: false });
+  vi.mocked(useAccessStatus).mockReturnValue({ status, loading: false, error: null });
   const html = renderToStaticMarkup(createElement(Home));
   expect(html).toContain({ pending: "Access requested", revoked: "Access revoked", granted: "Daily lesson" }[status]);
 });
 
 it("waits for access before showing the lesson", () => {
-  vi.mocked(useAccessStatus).mockReturnValue({ status: "granted", loading: true });
+  vi.mocked(useAccessStatus).mockReturnValue({ status: "granted", loading: true, error: null });
   const html = renderToStaticMarkup(createElement(Home));
   expect(html).toContain("Loading");
   expect(html).not.toContain("Daily lesson");

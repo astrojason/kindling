@@ -98,4 +98,12 @@ describe("useAccessStatus", () => {
     expect(current.status).toBe("granted");
     expect(notifyAdminsOfPending).not.toHaveBeenCalled();
   });
+
+  it("reports a failed access check instead of treating the person as not allowed", async () => {
+    vi.mocked(store.recordAccessRequest).mockRejectedValue(new Error("Firestore is unreachable"));
+    await render({});
+
+    expect(current.error).toBe("Firestore is unreachable");
+    expect(current.status).toBeNull();
+  });
 });
