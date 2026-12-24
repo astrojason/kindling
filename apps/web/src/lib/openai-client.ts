@@ -8,4 +8,4 @@ export function getOpenAI(): OpenAI {
   return client;
 }
 
-export const NOTES_MODEL = process.env.OPENAI_MODEL || "gpt-4o-mini";
+export const NOTES_MODEL = process.env.OPENAI_MODEL || "gpt-6-luna";

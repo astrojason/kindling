@@ -13,7 +13,7 @@ import type { CronRunResult, Lesson } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-const OPENAI_MODEL = process.env.OPENAI_MODEL || "gpt-4o-mini";
+const OPENAI_MODEL = process.env.OPENAI_MODEL || "gpt-6-luna";
 const OPENAI_RESEARCH_MODEL = process.env.OPENAI_RESEARCH_MODEL || "gpt-4.1";
 const MAX_ATTEMPTS_PER_USER = 3;
 

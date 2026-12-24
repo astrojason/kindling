@@ -1,6 +1,6 @@
 {
   "name": "web",
-  "version": "1.60.12",
+  "version": "1.61.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -18,28 +18,28 @@
   },
   "dependencies": {
     "@libsql/client": "^0.18.0",
-    "@random-knowledge/shared": "*",
-    "firebase": "^12.18.0",
-    "firebase-admin": "^14.3.0",
-    "katex": "^0.19.0",
-    "next": "16.3.4",
-    "openai": "^7.12.1",
-    "react": "19.2.8",
-    "react-dom": "19.2.8",
+    "@random-knowledge/shared": "^1.37.0",
+    "firebase": "^12.19.0",
+    "firebase-admin": "^14.7.0",
+    "katex": "^0.19.1",
+    "next": "16.5.3",
+    "openai": "^7.82.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1"
   },
   "devDependencies": {
-    "@tailwindcss/postcss": "^4",
+    "@tailwindcss/postcss": "^4.3.5",
     "@types/katex": "^0.16.8",
-    "@types/node": "^26.5.0",
-    "@types/react": "^19",
-    "@types/react-dom": "^19",
-    "eslint": "^9",
-    "eslint-config-next": "16.3.4",
-    "happy-dom": "^20.14.3",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "16.5.3",
+    "happy-dom": "^20.14.6",
     "tailwindcss": "^4",
     "typescript": "^5",
-    "vitest": "^5.0.0"
+    "vitest": "^5.1.2"
   }
 }

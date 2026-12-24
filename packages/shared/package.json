@@ -42,6 +42,6 @@
     "./study-timer": "./src/study-timer.ts"
   },
   "peerDependencies": {
-    "firebase": "^12.18.0"
+    "firebase": "^12.19.0"
   }
 }

@@ -6,7 +6,7 @@ import { hasTokensRemaining, OPTIONAL_FEATURE_MIN_REMAINING, reportTokensUsed, T
 
 export const dynamic = "force-dynamic";
 
-const OPENAI_MODEL = process.env.OPENAI_MODEL || "gpt-4o-mini";
+const OPENAI_MODEL = process.env.OPENAI_MODEL || "gpt-6-luna";
 const MAX_EXPLANATION = 1500;
 const MAX_TITLE = 200;
 const MAX_PARAGRAPH = 2000;
