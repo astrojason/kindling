@@ -11,20 +11,15 @@ import { ArticleCard } from "./ArticleCard";
 
 type Feed = { articles: DiscoverArticle[]; categories: string[] };
 
-/** Unread articles from the user's library that match their keywords, with search and category filters. Time here counts toward today's learning time. `onBack` adds a link back to Notes. */
-export function DiscoverFeed({ uid, getToken, onBack, onSaved }: { uid: string; getToken: () => Promise<string>; onBack?: () => void; onSaved: (noteId: string, notice: string) => void }) {
-  const theme = useTheme();
-  const [search, setSearch] = useState("");
-  const [applied, setApplied] = useState("");
-  const [category, setCategory] = useState("");
+type Filters = { search: string; category: string };
+
+/** The feed for the current filters; while a changed filter is loading there is no result. */
+function useFeed(uid: string, getToken: () => Promise<string>, { search, category }: Filters) {
   const [categories, setCategories] = useState<string[]>([]);
-  const [removed, setRemoved] = useState<Set<number>>(new Set());
-  const [notice, setNotice] = useState<string | null>(null);
-  const articleOpened = useExploreTime(uid);
   const [result, setResult] = useState<{ key: string; feed?: Feed; error?: string } | null>(null);
 
   const params = new URLSearchParams();
-  if (applied) params.set("search", applied);
+  if (search) params.set("search", search);
   if (category) params.set("category", category);
   const query = params.toString();
   const key = `${uid}?${query}`;
@@ -49,10 +44,20 @@ export function DiscoverFeed({ uid, getToken, onBack, onSaved }: { uid: string; 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
+  return { categories, current: result?.key === key ? result : null };
+}
+
+/** Unread articles from the user's library that match their keywords, with search and category filters. Time here counts toward today's learning time. `onBack` adds a link back to Notes. */
+export function DiscoverFeed({ uid, getToken, onBack, onSaved }: { uid: string; getToken: () => Promise<string>; onBack?: () => void; onSaved: (noteId: string, notice: string) => void }) {
+  const theme = useTheme();
+  const [filters, setFilters] = useState<Filters>({ search: "", category: "" });
+  const [removed, setRemoved] = useState<Set<number>>(new Set());
+  const [notice, setNotice] = useState<string | null>(null);
+  const articleOpened = useExploreTime(uid);
+  const { categories, current } = useFeed(uid, getToken, filters);
+
   const hide = (id: number) => setRemoved((prev) => new Set(prev).add(id));
-  const current = result?.key === key ? result : null;
-  const articles = (current?.feed?.articles ?? []).filter((a) => !removed.has(a.id));
-  const chip = (active: boolean) => [styles.chip, { backgroundColor: active ? theme.accent : "transparent", borderColor: active ? theme.accent : theme.border }];
+  const articles = current?.feed?.articles.filter((a) => !removed.has(a.id));
 
   return (
     <View>
@@ -60,43 +65,69 @@ export function DiscoverFeed({ uid, getToken, onBack, onSaved }: { uid: string; 
       <Text style={{ color: theme.fgStrong, fontSize: 24, fontWeight: "800", marginTop: onBack ? 12 : 0 }}>Your articles</Text>
       <Text style={{ color: theme.fgMuted, fontSize: 12, marginBottom: 14 }}>Unread articles that match your keywords.</Text>
 
+      <SearchBox onSearch={(search) => setFilters((f) => ({ ...f, search }))} />
+      <CategoryChips categories={categories} selected={filters.category} onSelect={(category) => setFilters((f) => ({ ...f, category }))} />
+
+      <FeedStatus loading={!current} error={current?.error} empty={articles?.length === 0} />
+      {notice && <Text accessibilityRole="alert" style={[styles.notice, { color: theme.fg, backgroundColor: theme.accentSoft }]}>{notice}</Text>}
+      {articles?.map((article) => (
+        <ArticleCard key={article.id} article={article} uid={uid} getToken={getToken} onOpenArticle={articleOpened} onDone={hide} onSaved={onSaved}
+          onDeleted={(id, text) => { hide(id); setNotice(text); }}
+          onCategoryRemoved={(id, removedCategory, text) => {
+            // Off the category being shown, the article no longer belongs in this list.
+            if (removedCategory === filters.category) hide(id);
+            setNotice(text);
+          }} />
+      ))}
+    </View>
+  );
+}
+
+function SearchBox({ onSearch }: { onSearch: (search: string) => void }) {
+  const theme = useTheme();
+  const [search, setSearch] = useState("");
+  const apply = () => onSearch(search.trim());
+  return (
+    <>
       <TextInput
         accessibilityLabel="Search articles"
         value={search}
         onChangeText={setSearch}
-        onSubmitEditing={() => setApplied(search.trim())}
+        onSubmitEditing={apply}
         returnKeyType="search"
         placeholder="Search…"
         placeholderTextColor={theme.fgMuted}
         autoCapitalize="none"
         style={[styles.search, { color: theme.fg, borderColor: theme.border, backgroundColor: theme.bg }]}
       />
-      <View style={{ marginBottom: 10 }}><Button title="Search" variant="secondary" onPress={() => setApplied(search.trim())} /></View>
-      {categories.length > 0 && (
-        <View style={styles.chips}>
-          {["", ...categories].map((c) => (
-            <Pressable key={c || "all"} accessibilityRole="button" accessibilityState={{ selected: category === c }} onPress={() => setCategory(c)} style={chip(category === c)}>
-              <Text style={{ color: category === c ? theme.accentFg : theme.fgMuted, fontSize: 12, fontWeight: "700" }}>{c || "All categories"}</Text>
-            </Pressable>
-          ))}
-        </View>
-      )}
+      <View style={{ marginBottom: 10 }}><Button title="Search" variant="secondary" onPress={apply} /></View>
+    </>
+  );
+}
 
-      {!current && <LoadingView text="Finding articles" />}
-      {current?.error && <ErrorBox message={current.error} />}
-      {current?.feed && articles.length === 0 && <Text style={{ color: theme.fgMuted, textAlign: "center", paddingVertical: 24 }}>No unread articles match your keywords right now.</Text>}
-      {notice && <Text accessibilityRole="alert" style={[styles.notice, { color: theme.fg, backgroundColor: theme.accentSoft }]}>{notice}</Text>}
-      {articles.map((article) => (
-        <ArticleCard key={article.id} article={article} uid={uid} getToken={getToken} onOpenArticle={articleOpened} onDone={hide} onSaved={onSaved}
-          onDeleted={(id, text) => { hide(id); setNotice(text); }}
-          onCategoryRemoved={(id, removedCategory, text) => {
-            // Off the category being shown, the article no longer belongs in this list.
-            if (removedCategory === category) hide(id);
-            setNotice(text);
-          }} />
-      ))}
+function CategoryChips({ categories, selected, onSelect }: { categories: string[]; selected: string; onSelect: (category: string) => void }) {
+  const theme = useTheme();
+  if (categories.length === 0) return null;
+  return (
+    <View style={styles.chips}>
+      {["", ...categories].map((c) => {
+        const active = selected === c;
+        return (
+          <Pressable key={c || "all"} accessibilityRole="button" accessibilityState={{ selected: active }} onPress={() => onSelect(c)} style={[styles.chip, { backgroundColor: active ? theme.accent : "transparent", borderColor: active ? theme.accent : theme.border }]}>
+            <Text style={{ color: active ? theme.accentFg : theme.fgMuted, fontSize: 12, fontWeight: "700" }}>{c || "All categories"}</Text>
+          </Pressable>
+        );
+      })}
     </View>
   );
+}
+
+function FeedStatus({ loading, error, empty }: { loading: boolean; error: string | undefined; empty: boolean }) {
+  const theme = useTheme();
+  if (loading) return <LoadingView text="Finding articles" />;
+  if (error) return <ErrorBox message={error} />;
+  if (!empty) return null;
+  return <Text style={{ color: theme.fgMuted, textAlign: "center", paddingVertical: 24 }}>No unread articles match your keywords right now.</Text>;
 }
 
 const styles = StyleSheet.create({

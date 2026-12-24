@@ -1,4 +1,4 @@
-import { planSummary } from "@random-knowledge/shared/plan-summary";
+import { planItemTitle, planSummary } from "@random-knowledge/shared/plan-summary";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { CATEGORIES } from "@random-knowledge/shared/categories";
 import { planRowStatus, type PlanItem } from "@random-knowledge/shared/lesson-plan";
@@ -30,7 +30,7 @@ export function PlanHero({ plan, onOpen, onRetry, onStart }: { plan: PlanItem[];
               <View style={styles.flex}>
                 <Text style={{ color: theme.accent, fontSize: 12, fontWeight: "700" }}>{item.category ? CATEGORIES[item.category] : `Lesson ${item.slot}`}</Text>
                 <Text numberOfLines={1} style={{ color: theme.fgStrong, fontSize: 15, fontWeight: "800" }}>
-                  {item.title ?? (item.status === "error" ? "Could not prepare this lesson" : "Getting this lesson ready")}
+                  {planItemTitle(item)}
                 </Text>
               </View>
               {item.status === "generating" && <ActivityIndicator color={theme.accent} />}

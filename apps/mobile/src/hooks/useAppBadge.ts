@@ -11,9 +11,9 @@ import { getReviewCards } from "../lib/firestore";
  * finishing a review on any tab still leaves the right number when the app is closed. `notes` is null until loaded.
  */
 export function useAppBadge(uid: string, notes: Note[] | null, lessonPending: boolean, onError?: (msg: string) => void): void {
-  const latest = useRef({ notes, lessonPending });
+  const latest = useRef({ notes, lessonPending, onError });
   useEffect(() => {
-    latest.current = { notes, lessonPending };
+    latest.current = { notes, lessonPending, onError };
   });
 
   useEffect(() => {
@@ -25,7 +25,7 @@ export function useAppBadge(uid: string, notes: Note[] | null, lessonPending: bo
         const review = dailyReview({ cards: await getReviewCards(uid), notes: loaded });
         if (!cancelled) await Notifications.setBadgeCountAsync(review.cards.length + review.notes.length + (lesson ? 1 : 0));
       } catch (err) {
-        onError?.(err instanceof Error ? err.message : "Failed to update the app badge");
+        latest.current.onError?.(err instanceof Error ? err.message : "Failed to update the app badge");
       }
     }
     void sync();

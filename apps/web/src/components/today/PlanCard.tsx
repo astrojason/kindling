@@ -1,4 +1,4 @@
-import { planSummary } from "@random-knowledge/shared/plan-summary";
+import { planItemTitle, planSummary } from "@random-knowledge/shared/plan-summary";
 import { CATEGORIES } from "@/lib/categories";
 import { planRowStatus, type PlanItem } from "@/lib/lesson-plan";
 
@@ -23,7 +23,7 @@ export function PlanCard({ plan, onStart, onOpen, onRetry }: { plan: PlanItem[];
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block text-xs font-bold text-accent">{item.category ? CATEGORIES[item.category] : `Lesson ${item.slot}`}</span>
-                <span className="block truncate text-sm font-extrabold">{item.title ?? (item.status === "error" ? "Could not prepare this lesson" : "Getting this lesson ready")}</span>
+                <span className="block truncate text-sm font-extrabold">{planItemTitle(item)}</span>
               </span>
               <span className="flex items-center gap-1.5 text-xs font-semibold text-fg-muted">
                 {(item.status === "generating") && <span className="size-3.5 animate-spin rounded-full border-2 border-accent-soft border-t-accent" />}

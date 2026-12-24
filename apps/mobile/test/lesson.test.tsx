@@ -1,5 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
-import { beforeEach } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { card, lesson, today, user } from "./fixtures";
 import { flush, render } from "./render";
 import { Linking, Share } from "./stubs/react-native";

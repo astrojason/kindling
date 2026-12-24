@@ -1,3 +1,4 @@
+import type { User } from "@firebase/auth";
 import { useCallback, useEffect, useState } from "react";
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { todayStr } from "@random-knowledge/shared/date";
@@ -26,18 +27,15 @@ const LINKS = [
   { title: "Terms of service", path: "/terms" },
 ];
 
-export function ProfileScreen({ onDataReset }: { onDataReset: () => void }) {
-  const theme = useTheme();
-  const { user, claims, signOut } = useAuth();
-  const [data, setData] = useState<{ stats: StatsData; streak: StreakData } | null>(null);
+const message = (err: unknown, fallback: string) => (err instanceof Error ? err.message : fallback);
+
+type ProfileData = { stats: StatsData; streak: StreakData };
+
+/** Level, streak and daily goal of the signed-in user, read again after a data reset. */
+function useProfile(user: User | null, onError: (error: string) => void) {
+  const [data, setData] = useState<ProfileData | null>(null);
   const [goal, setGoal] = useState<number | null>(null);
-  const [savingGoal, setSavingGoal] = useState<number | null>(null);
-  const [goalSaved, setGoalSaved] = useState<number | null>(null);
-  const [signingOut, setSigningOut] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [loadKey, setLoadKey] = useState(0);
-  // Stable, since the Discover keyword suggestions reload when it changes.
-  const getToken = useCallback(() => (user ? user.getIdToken() : Promise.reject(new Error("You are signed out."))), [user]);
 
   useEffect(() => {
     if (!user) return;
@@ -48,123 +46,191 @@ export function ProfileScreen({ onDataReset }: { onDataReset: () => void }) {
       })
       .catch((err) => {
         console.error("Failed to load the profile:", err);
-        setError(err instanceof Error ? err.message : "Could not load your profile.");
+        onError(message(err, "Could not load your profile."));
       });
-  }, [user, loadKey]);
+  }, [user, loadKey, onError]);
 
-  async function chooseGoal(minutes: number) {
-    if (!user) return;
-    setSavingGoal(minutes);
-    setGoalSaved(null);
-    setError(null);
-    try {
-      await setGoalMinutes(user.uid, minutes);
-      setGoal(minutes);
-      setGoalSaved(minutes);
-    } catch (err) {
-      console.error("Failed to save the daily goal:", err);
-      setError(err instanceof Error ? err.message : "Could not save your daily goal.");
-    } finally {
-      setSavingGoal(null);
-    }
-  }
+  return { data, goal, setGoal, reload: () => setLoadKey((n) => n + 1) };
+}
 
-  async function handleSignOut() {
-    setSigningOut(true);
-    setError(null);
-    try {
-      await signOut();
-    } catch (err) {
-      console.error("Sign out failed:", err);
-      setError(err instanceof Error ? err.message : "Could not sign out.");
-      setSigningOut(false);
-    }
-  }
+export function ProfileScreen({ onDataReset }: { onDataReset: () => void }) {
+  const { user, claims, signOut } = useAuth();
+  const [error, setError] = useState<string | null>(null);
+  const profile = useProfile(user, setError);
 
   return (
     <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
       <Card style={styles.stack}>
-        {!data && !error && <LoadingView text="Loading your profile" />}
-        {data && (
-          <>
-            <View style={styles.levelRow}>
-              <View style={[styles.level, { backgroundColor: theme.accent }]}>
-                <Text style={{ color: theme.accentFg, fontSize: 24, fontWeight: "800" }}>{levelFor(data.stats.xp)}</Text>
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text numberOfLines={1} style={{ color: theme.fgStrong, fontSize: 20, fontWeight: "800" }}>{user?.displayName ?? "Your profile"}</Text>
-                <Text style={{ color: theme.fgMuted, fontSize: 14 }}>Level {levelFor(data.stats.xp)} · {data.stats.xp} points</Text>
-                <View style={[styles.track, { backgroundColor: theme.accentSoft }]}>
-                  <View style={[styles.fill, { backgroundColor: theme.accent, flex: xpIntoLevel(data.stats.xp) / XP_PER_LEVEL }]} />
-                  <View style={{ flex: 1 - xpIntoLevel(data.stats.xp) / XP_PER_LEVEL }} />
-                </View>
-              </View>
-            </View>
-            <View style={styles.tiles}>
-              <Tile value={getStreakStatus(data.streak, todayStr()).count} label="Day streak" />
-              <Tile value={data.streak.longest || 0} label="Personal best" />
-            </View>
-            <View>
-              <Text style={{ color: theme.fgStrong, fontSize: 16, fontWeight: "800", marginBottom: 8 }}>Daily goal</Text>
-              <View style={styles.goals}>
-                {GOAL_CHOICES.map((minutes) => (
-                  <Pressable
-                    key={minutes}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: goal === minutes }}
-                    disabled={savingGoal !== null}
-                    onPress={() => void chooseGoal(minutes)}
-                    style={[styles.goal, { backgroundColor: goal === minutes ? theme.accent : theme.accentSoft, opacity: savingGoal !== null ? 0.6 : 1 }]}
-                  >
-                    <Text style={{ color: goal === minutes ? theme.accentFg : theme.accent, fontWeight: "800", fontSize: 13 }}>
-                      {savingGoal === minutes ? "Saving…" : `${minutes} min`}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
-              {goalSaved !== null && (
-                <Text accessibilityRole="alert" style={{ color: theme.success, fontSize: 13, fontWeight: "700", marginTop: 8 }}>
-                  ✓ Daily goal saved: {goalSaved} minutes.
-                </Text>
-              )}
-            </View>
-          </>
-        )}
-        {user && <PreReviewSetting uid={user.uid} />}
-        {user && <SpeedReadSetting uid={user.uid} />}
-        {user && <CategorySettings uid={user.uid} />}
-        {user && <DiscoverSettings uid={user.uid} getToken={getToken} />}
-        {API_BASE_URL && (
-          <View style={{ gap: 8 }}>
-            {[...(canManageAccess(claims) ? [{ title: "Manage access", path: "/admin/access" }] : []), ...LINKS].map((link) => (
-              <Pressable key={link.path} accessibilityRole="link" onPress={() => void Linking.openURL(`${API_BASE_URL}${link.path}`).catch((err) => setError(err instanceof Error ? err.message : `Could not open ${link.title}.`))}
-                style={[styles.link, { backgroundColor: theme.surfaceRaised }]}>
-                <Text style={{ color: theme.fgStrong, fontWeight: "700", fontSize: 14 }}>{link.title}</Text>
-              </Pressable>
-            ))}
-          </View>
-        )}
-        <Button title={signingOut ? "Signing out…" : "Sign out"} variant="secondary" disabled={signingOut} onPress={() => void handleSignOut()} />
-        <View>
-          <Text style={{ color: theme.fgMuted, fontSize: 11, fontWeight: "700", letterSpacing: 0.5, marginBottom: 8 }}>ACCOUNT</Text>
-          <View style={{ gap: 12, alignItems: "flex-start" }}>
-            {user && (
-              <ResetDataLink
-                uid={user.uid}
-                onReset={() => {
-                  setLoadKey((n) => n + 1);
-                  onDataReset();
-                }}
-              />
-            )}
-            <DeleteAccountLink />
-          </View>
-        </View>
+        {!profile.data && !error && <LoadingView text="Loading your profile" />}
+        {profile.data && user && <Progress user={user} data={profile.data} goal={profile.goal} onGoal={profile.setGoal} onError={setError} />}
+        {user && <UserSettings user={user} />}
+        <Links manageAccess={canManageAccess(claims)} onError={setError} />
+        <SignOutButton signOut={signOut} onError={setError} />
+        <Account
+          uid={user?.uid}
+          onReset={() => {
+            profile.reload();
+            onDataReset();
+          }}
+        />
         {error && <ErrorBox message={error} />}
-        <Text style={{ color: theme.fgMuted, fontSize: 11, textAlign: "center" }}>Kindling {version}</Text>
+        <Version />
       </Card>
     </ScrollView>
   );
+}
+
+function Progress({ user, data, goal, onGoal, onError }: { user: User; data: ProfileData; goal: number | null; onGoal: (minutes: number) => void; onError: (error: string | null) => void }) {
+  return (
+    <>
+      <LevelRow name={user.displayName} xp={data.stats.xp} />
+      <View style={styles.tiles}>
+        <Tile value={getStreakStatus(data.streak, todayStr()).count} label="Day streak" />
+        <Tile value={data.streak.longest || 0} label="Personal best" />
+      </View>
+      <GoalPicker uid={user.uid} goal={goal} onGoal={onGoal} onError={onError} />
+    </>
+  );
+}
+
+function LevelRow({ name, xp }: { name: string | null; xp: number }) {
+  const theme = useTheme();
+  const fraction = xpIntoLevel(xp) / XP_PER_LEVEL;
+  return (
+    <View style={styles.levelRow}>
+      <View style={[styles.level, { backgroundColor: theme.accent }]}>
+        <Text style={{ color: theme.accentFg, fontSize: 24, fontWeight: "800" }}>{levelFor(xp)}</Text>
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text numberOfLines={1} style={{ color: theme.fgStrong, fontSize: 20, fontWeight: "800" }}>{name ?? "Your profile"}</Text>
+        <Text style={{ color: theme.fgMuted, fontSize: 14 }}>Level {levelFor(xp)} · {xp} points</Text>
+        <View style={[styles.track, { backgroundColor: theme.accentSoft }]}>
+          <View style={[styles.fill, { backgroundColor: theme.accent, flex: fraction }]} />
+          <View style={{ flex: 1 - fraction }} />
+        </View>
+      </View>
+    </View>
+  );
+}
+
+function GoalPicker({ uid, goal, onGoal, onError }: { uid: string; goal: number | null; onGoal: (minutes: number) => void; onError: (error: string | null) => void }) {
+  const theme = useTheme();
+  const [saving, setSaving] = useState<number | null>(null);
+  const [saved, setSaved] = useState<number | null>(null);
+
+  async function choose(minutes: number) {
+    setSaving(minutes);
+    setSaved(null);
+    onError(null);
+    try {
+      await setGoalMinutes(uid, minutes);
+      onGoal(minutes);
+      setSaved(minutes);
+    } catch (err) {
+      console.error("Failed to save the daily goal:", err);
+      onError(message(err, "Could not save your daily goal."));
+    } finally {
+      setSaving(null);
+    }
+  }
+
+  return (
+    <View>
+      <Text style={{ color: theme.fgStrong, fontSize: 16, fontWeight: "800", marginBottom: 8 }}>Daily goal</Text>
+      <View style={styles.goals}>
+        {GOAL_CHOICES.map((minutes) => (
+          <GoalChoice key={minutes} minutes={minutes} selected={goal === minutes} saving={saving} onPress={() => void choose(minutes)} />
+        ))}
+      </View>
+      {saved !== null && (
+        <Text accessibilityRole="alert" style={{ color: theme.success, fontSize: 13, fontWeight: "700", marginTop: 8 }}>
+          ✓ Daily goal saved: {saved} minutes.
+        </Text>
+      )}
+    </View>
+  );
+}
+
+function GoalChoice({ minutes, selected, saving, onPress }: { minutes: number; selected: boolean; saving: number | null; onPress: () => void }) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      disabled={saving !== null}
+      onPress={onPress}
+      style={[styles.goal, { backgroundColor: selected ? theme.accent : theme.accentSoft, opacity: saving !== null ? 0.6 : 1 }]}
+    >
+      <Text style={{ color: selected ? theme.accentFg : theme.accent, fontWeight: "800", fontSize: 13 }}>
+        {saving === minutes ? "Saving…" : `${minutes} min`}
+      </Text>
+    </Pressable>
+  );
+}
+
+function UserSettings({ user }: { user: User }) {
+  // Stable, since the Discover keyword suggestions reload when it changes.
+  const getToken = useCallback(() => user.getIdToken(), [user]);
+  return (
+    <>
+      <PreReviewSetting uid={user.uid} />
+      <SpeedReadSetting uid={user.uid} />
+      <CategorySettings uid={user.uid} />
+      <DiscoverSettings uid={user.uid} getToken={getToken} />
+    </>
+  );
+}
+
+function Links({ manageAccess, onError }: { manageAccess: boolean; onError: (error: string) => void }) {
+  const theme = useTheme();
+  if (!API_BASE_URL) return null;
+  const links = manageAccess ? [{ title: "Manage access", path: "/admin/access" }, ...LINKS] : LINKS;
+  return (
+    <View style={{ gap: 8 }}>
+      {links.map((link) => (
+        <Pressable key={link.path} accessibilityRole="link" onPress={() => void Linking.openURL(`${API_BASE_URL}${link.path}`).catch((err) => onError(message(err, `Could not open ${link.title}.`)))}
+          style={[styles.link, { backgroundColor: theme.surfaceRaised }]}>
+          <Text style={{ color: theme.fgStrong, fontWeight: "700", fontSize: 14 }}>{link.title}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+function SignOutButton({ signOut, onError }: { signOut: () => Promise<void>; onError: (error: string | null) => void }) {
+  const [signingOut, setSigningOut] = useState(false);
+
+  async function handleSignOut() {
+    setSigningOut(true);
+    onError(null);
+    try {
+      await signOut();
+    } catch (err) {
+      console.error("Sign out failed:", err);
+      onError(message(err, "Could not sign out."));
+      setSigningOut(false);
+    }
+  }
+
+  return <Button title={signingOut ? "Signing out…" : "Sign out"} variant="secondary" disabled={signingOut} onPress={() => void handleSignOut()} />;
+}
+
+function Account({ uid, onReset }: { uid: string | undefined; onReset: () => void }) {
+  const theme = useTheme();
+  return (
+    <View>
+      <Text style={{ color: theme.fgMuted, fontSize: 11, fontWeight: "700", letterSpacing: 0.5, marginBottom: 8 }}>ACCOUNT</Text>
+      <View style={{ gap: 12, alignItems: "flex-start" }}>
+        {uid && <ResetDataLink uid={uid} onReset={onReset} />}
+        <DeleteAccountLink />
+      </View>
+    </View>
+  );
+}
+
+function Version() {
+  const theme = useTheme();
+  return <Text style={{ color: theme.fgMuted, fontSize: 11, textAlign: "center" }}>Kindling {version}</Text>;
 }
 
 function Tile({ value, label }: { value: number; label: string }) {

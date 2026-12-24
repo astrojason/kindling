@@ -1,5 +1,6 @@
 import { StyleSheet, Text, View } from "react-native";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import { planSummary } from "@random-knowledge/shared/plan-summary";
 import { SymbolView } from "expo-symbols";
 import type { PlanItem } from "@random-knowledge/shared/lesson-plan";
 import { upcomingNotes } from "@random-knowledge/shared/notes-view";
@@ -20,10 +21,7 @@ import { useAppBadge } from "../hooks/useAppBadge";
 
 const WEEKDAY_LETTERS = ["M", "T", "W", "T", "F", "S", "S"];
 
-/** The Today tab: greeting, streak and points, daily goal, today's lesson, review and shortcuts. */
-export function TodayHome({
-  uid, date, plan, streak, refreshKey, onStart, onOpen, onRetry, onOpenReview, onOpenNote,
-}: {
+interface Props {
   uid: string;
   date: string;
   plan: PlanItem[];
@@ -35,56 +33,65 @@ export function TodayHome({
   onRetry: () => void;
   onOpenReview: () => void;
   onOpenNote: (id: string) => void;
-}) {
-  const theme = useTheme();
+}
+
+type Review = ReturnType<typeof useTodayReview>;
+
+/** The Today tab: greeting, streak and points, daily goal, today's lesson, review and shortcuts. */
+export function TodayHome(props: Props) {
   const tablet = useIsTablet();
   const [badgeError, setBadgeError] = useState<string | null>(null);
-  const { progress, stats, notes, notesError, review, dueToday, dueCount, reviewReady } = useTodayReview(uid, refreshKey);
-  const next = plan.find((item) => item.status === "ready" && !item.done);
-  useAppBadge(uid, notes, !!next, setBadgeError);
+  const today = useTodayReview(props.uid, props.refreshKey);
+  useAppBadge(props.uid, today.notes, !!planSummary(props.plan).next, setBadgeError);
+  const Layout = tablet ? TabletHome : PhoneHome;
 
-  if (tablet) {
-    const now = new Date();
-    return (
-      <View style={styles.stack}>
-        {badgeError && <ErrorBox message={`Badge update failed: ${badgeError}`} />}
-        <TabletToday
-          date={date} plan={plan} streakCount={getStreakStatus(streak, date).count} stats={stats ?? null}
-          reviewCount={reviewReady ? dueCount : null} reviewHint={review?.hint ?? ""}
-          due={dueToday} upcoming={notes ? upcomingNotes(notes, now).slice(0, 8) : []}
-          notesError={notesError} onStart={onStart} onOpen={onOpen} onRetry={onRetry} onOpenReview={onOpenReview} onOpenNote={onOpenNote}
-        />
-      </View>
-    );
-  }
+  return <Layout {...props} today={today} badge={badgeError && <ErrorBox message={`Badge update failed: ${badgeError}`} />} />;
+}
 
+type LayoutProps = Props & { today: Review; badge: ReactNode };
+
+function TabletHome({ date, plan, streak, today, badge, onStart, onOpen, onRetry, onOpenReview, onOpenNote }: LayoutProps) {
+  const { stats, notes, notesError, review, dueToday, dueCount, reviewReady } = today;
   return (
     <View style={styles.stack}>
-      <View style={styles.header}>
-        <View style={styles.flex}>
-          <Text style={[styles.greeting, { color: theme.fgMuted }]}>Ready for today’s spark?</Text>
-          <Text style={[styles.appName, { color: theme.fgStrong }]}>Kindling</Text>
-        </View>
-        <Chip icon="flame.fill" tint={theme.gold} value={getStreakStatus(streak, date).count} label="day streak" />
-        <Chip icon="star.fill" tint={theme.accent} value={stats?.xp ?? 0} label={`points, level ${levelFor(stats?.xp ?? 0)}`} />
-      </View>
+      {badge}
+      <TabletToday
+          date={date} plan={plan} streakCount={getStreakStatus(streak, date).count} stats={stats ?? null}
+          reviewCount={reviewReady ? dueCount : null} reviewHint={review?.hint ?? ""}
+          due={dueToday} upcoming={notes ? upcomingNotes(notes, new Date()).slice(0, 8) : []}
+          notesError={notesError} onStart={onStart} onOpen={onOpen} onRetry={onRetry} onOpenReview={onOpenReview} onOpenNote={onOpenNote}
+      />
+    </View>
+  );
+}
 
+function PhoneHeader({ date, streak, xp }: { date: string; streak: StreakData; xp: number }) {
+  const theme = useTheme();
+  return (
+    <View style={styles.header}>
+      <View style={styles.flex}>
+        <Text style={[styles.greeting, { color: theme.fgMuted }]}>Ready for today’s spark?</Text>
+        <Text style={[styles.appName, { color: theme.fgStrong }]}>Kindling</Text>
+      </View>
+      <Chip icon="flame.fill" tint={theme.gold} value={getStreakStatus(streak, date).count} label="day streak" />
+      <Chip icon="star.fill" tint={theme.accent} value={xp} label={`points, level ${levelFor(xp)}`} />
+    </View>
+  );
+}
+
+function PhoneHome({ date, plan, streak, today, badge, onStart, onOpen, onRetry, onOpenReview, onOpenNote }: LayoutProps) {
+  const { progress, stats, notesError, review, dueToday, dueCount, reviewReady } = today;
+  return (
+    <View style={styles.stack}>
+      <PhoneHeader date={date} streak={streak} xp={stats?.xp ?? 0} />
       {progress.loading && <LoadingView text="Loading your progress" />}
       {progress.error && <ErrorBox message={progress.error} />}
-      {badgeError && <ErrorBox message={`Badge update failed: ${badgeError}`} />}
-      <View style={styles.stack}>
-      <View style={styles.stack}>
+      {badge}
       {stats && <GoalCard stats={stats} date={date} />}
-
       <PlanHero plan={plan} onOpen={onOpen} onRetry={onRetry} onStart={onStart} />
-      </View>
-
-      <View style={styles.stack}>
       {/* Judge "nothing due" only once the notes have loaded (or failed), so it never flashes while they are still coming. */}
       {reviewReady && <ReviewCard count={dueCount} hint={review?.hint} onOpenReview={onOpenReview} />}
       <DueNotes due={dueToday} error={notesError ? `Could not load your notes for review: ${notesError}` : null} onOpen={onOpenNote} />
-      </View>
-      </View>
     </View>
   );
 }

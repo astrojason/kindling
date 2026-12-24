@@ -1,4 +1,4 @@
-import { planSummary } from "@random-knowledge/shared/plan-summary";
+import { planItemTitle, planSummary } from "@random-knowledge/shared/plan-summary";
 import Link from "next/link";
 import { CATEGORIES } from "@/lib/categories";
 import { formatDateLabel } from "@/lib/date";
@@ -99,7 +99,7 @@ export function DesktopPlanStrip({ plan, next, onOpen }: { plan: PlanItem[]; nex
             <span className={item.done ? "text-success" : item.status === "error" ? "text-rust" : isNext ? "text-accent" : "text-fg-muted"}>{planRowStatus(item)}</span>
           </span>
           <span className={`text-[19px] font-extrabold leading-tight ${item.done || item.status !== "ready" ? "text-fg-muted" : "text-fg-strong"}`}>
-            {item.title ?? (item.status === "error" ? "Could not prepare this lesson" : "Getting this lesson ready")}
+            {planItemTitle(item)}
           </span>
           {item.error && <span className="text-[13px] text-rust">{item.error}</span>}
         </button>

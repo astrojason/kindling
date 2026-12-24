@@ -30,3 +30,8 @@ export function upNext(plan: PlanItem[], currentKey: string) {
   const rest = plan.filter((item) => !item.done && item.key !== currentKey);
   return { next: rest.find((item) => item.status === "ready"), waiting: rest.some(isPreparing) };
 }
+
+/** A lesson's title, or what to say while there is none. */
+export function planItemTitle(item: PlanItem): string {
+  return item.title ?? (item.status === "error" ? "Could not prepare this lesson" : "Getting this lesson ready");
+}
