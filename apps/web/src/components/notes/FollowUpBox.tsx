@@ -1,21 +1,12 @@
 "use client";
 
-import { useState, type KeyboardEvent } from "react";
+import type { KeyboardEvent } from "react";
+import { useFollowUpDraft, type FollowUpState } from "@random-knowledge/shared/use-quiz-session";
 import { fieldClass } from "@/components/form/field";
-
-export type FollowUpState = { kind: "checking" } | { kind: "on" } | { kind: "off" } | { kind: "error"; message: string };
 
 /** After the closing assessment: ask the coach about the note, while enough of today's tokens remain. */
 export function FollowUpBox({ state, busy, onAsk }: { state: FollowUpState; busy: boolean; onAsk: (question: string) => Promise<boolean> }) {
-  const [text, setText] = useState("");
-
-  async function ask() {
-    const question = text.trim();
-    if (!question || busy) return;
-    setText("");
-    // A failed question comes back to the box, so it is not lost.
-    if (!(await onAsk(question))) setText(question);
-  }
+  const { text, setText, ask } = useFollowUpDraft(busy, onAsk);
 
   function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
     if (e.key === "Enter" && !e.shiftKey) {
