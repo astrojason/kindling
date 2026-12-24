@@ -1,6 +1,6 @@
 {
   "name": "@random-knowledge/shared",
-  "version": "1.37.1",
+  "version": "1.38.0",
   "private": true,
   "type": "module",
   "exports": {
@@ -13,6 +13,7 @@
     "./date": "./src/date.ts",
     "./auth-guard": "./src/auth-guard.ts",
     "./auth-init": "./src/auth-init.ts",
+    "./use-daily-lesson": "./src/daily-lesson/use-daily-lesson.ts",
     "./paused-generation": "./src/paused-generation.ts",
     "./lesson-storage": "./src/lesson-storage.ts",
     "./share": "./src/share.ts",
@@ -43,6 +44,7 @@
     "./study-timer": "./src/study-timer.ts"
   },
   "peerDependencies": {
-    "firebase": "^12.19.0"
+    "firebase": "^12.19.0",
+    "react": "^19.3.0"
   }
 }

@@ -1,6 +1,6 @@
 {
   "name": "random-knowledge.astrojason.com",
-  "version": "1.29.1",
+  "version": "1.29.2",
   "private": true,
   "engines": {
     "node": ">=22.18"
@@ -15,10 +15,6 @@
     "@firebase/app": "0.16.2",
     "@firebase/component": "0.7.5",
     "@firebase/util": "1.15.3"
-  },
-  "dependencies": {
-    "react": "19.3.1",
-    "react-dom": "19.3.1"
   },
   "scripts": {
     "dev": "npm --prefix apps/web run dev",

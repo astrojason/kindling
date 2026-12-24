@@ -10,7 +10,7 @@ import { DeepLinks } from "./DeepLinks";
 import { LessonBody } from "./LessonBody";
 import { QuizReview } from "./QuizReview";
 import { ShareLessonButton } from "./ShareLessonButton";
-import { Button } from "./ui";
+import { TopicPreference } from "./TopicPreference";
 
 export function DoneView({
   lesson,
@@ -25,21 +25,15 @@ export function DoneView({
   lesson: Lesson;
   date: string;
   progress: DailyProgress;
-  onMore: () => void;
-  onLess: () => void;
+  onMore: () => Promise<void>;
+  onLess: () => Promise<void>;
   uid?: string;
   earnedXp?: number | null;
   rewardError?: string | null;
 }) {
   const theme = useTheme();
-  const [flashed, setFlashed] = useState<"more" | "less" | null>(null);
   const [gamePlayed, setGamePlayed] = useState(!!progress.gamePlayed);
   const game = gameFor(lesson, date);
-
-  function handle(kind: "more" | "less", action: () => void) {
-    action();
-    setFlashed(kind);
-  }
 
   return (
     <View>
@@ -55,20 +49,7 @@ export function DoneView({
         </Text>
         <DeepLinks lesson={lesson} />
         <ShareLessonButton lesson={lesson} date={date} />
-        <Text style={{ color: theme.fgMuted, fontSize: 13, marginBottom: 10 }}>Want more like this, or less?</Text>
-        <View style={styles.row}>
-          <Button
-            title={flashed === "less" ? "Got it" : `Less ${CATEGORIES[lesson.category]}`}
-            variant="secondary"
-            disabled={flashed === "less"}
-            onPress={() => handle("less", onLess)}
-          />
-          <Button
-            title={flashed === "more" ? "Got it" : `More ${CATEGORIES[lesson.category]}`}
-            disabled={flashed === "more"}
-            onPress={() => handle("more", onMore)}
-          />
-        </View>
+        <TopicPreference category={lesson.category} onMore={onMore} onLess={onLess} />
       </View>
       {uid && game && <GameView uid={uid} date={date} game={game} played={gamePlayed} onPlayed={() => setGamePlayed(true)} />}
       {progress.answers && <QuizReview lesson={lesson} answers={progress.answers} />}
@@ -79,5 +60,4 @@ export function DoneView({
 const styles = StyleSheet.create({
   summary: { alignItems: "center", paddingVertical: 20 },
   score: { fontSize: 22, fontWeight: "800", marginBottom: 6 },
-  row: { alignSelf: "stretch", gap: 10 },
 });

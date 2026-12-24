@@ -36,7 +36,7 @@ export function DailyLessonScreen({ onFlowChange, onOpenReview, onOpenNote, refr
   const streakCount = getStreakStatus(streak, date).count;
   const showHome = !started && !!user && !!lesson && ["prereview", "lesson", "done"].includes(phase);
 
-  const { refreshPlan } = actions;
+  const { retryPlan: refreshPlan } = actions;
   useEffect(() => {
     // Coming back to Today: a changed daily goal may call for more lessons.
     if (refreshKey > 0) refreshPlan();
