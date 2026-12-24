@@ -4,17 +4,11 @@
 // counts by provider. Writes nothing anywhere. Run from apps/web with:
 //   npm run migrate:inventory
 //
-// Needs FIREBASE_SERVICE_ACCOUNT_KEY (kindling), FIREBASE_SERVICE_ACCOUNT_KEY_RANDOM_KNOWLEDGE
-// and FIREBASE_SERVICE_ACCOUNT_KEY_COMMON_BOOK in .env.local.
-import { initializeApp, cert } from "firebase-admin/app";
+// Needs GOOGLE_CLOUD_PROJECT (kindling-505ce), GOOGLE_CLOUD_PROJECT_RANDOM_KNOWLEDGE (random-knowledge-ea232) and
+// GOOGLE_CLOUD_PROJECT_COMMON_BOOK (recall-4899d), each with its FIREBASE_SERVICE_ACCOUNT_KEY…, in .env.local.
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
-
-const PROJECTS = [
-  { name: "random-knowledge (source)", env: "FIREBASE_SERVICE_ACCOUNT_KEY_RANDOM_KNOWLEDGE" },
-  { name: "commonbook (source)", env: "FIREBASE_SERVICE_ACCOUNT_KEY_COMMON_BOOK" },
-  { name: "kindling (target)", env: "FIREBASE_SERVICE_ACCOUNT_KEY" },
-];
+import { connect, PROJECTS } from "./projects.mjs";
 
 /** Field names seen across up to `limit` docs, so optional fields still show up. */
 async function fieldNames(collectionRef, limit = 25) {
@@ -71,17 +65,11 @@ async function inventoryAuth(auth) {
 }
 
 let failed = false;
-for (const { name, env } of PROJECTS) {
-  console.log(`\n== ${name}`);
-  const raw = process.env[env];
-  if (!raw) {
-    console.error(`  MISSING ${env} in .env.local`);
-    failed = true;
-    continue;
-  }
+for (const { name, role } of PROJECTS) {
+  console.log(`\n== ${name} (${role})`);
   try {
-    const app = initializeApp({ credential: cert(JSON.parse(raw)) }, name);
-    console.log(`  project: ${app.options.credential.projectId ?? JSON.parse(raw).project_id}`);
+    const app = connect(name);
+    console.log(`  project: ${app.options.projectId}`);
     await inventoryAuth(getAuth(app));
     await inventoryFirestore(getFirestore(app));
   } catch (err) {

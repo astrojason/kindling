@@ -6,12 +6,15 @@
 //   npm run migrate -- --apply performs the writes, then verifies them
 //   npm run migrate -- --verify read-only: compares every planned document with what is in Kindling
 //
+// Needs GOOGLE_CLOUD_PROJECT (kindling-505ce), GOOGLE_CLOUD_PROJECT_RANDOM_KNOWLEDGE (random-knowledge-ea232) and
+// GOOGLE_CLOUD_PROJECT_COMMON_BOOK (recall-4899d), each with its service account key, in .env.local.
+//
 // Safe to re-run: every document has a deterministic path, so a second run overwrites with the
 // same content. Other users' data in the old projects is intentionally not migrated.
-import { initializeApp, cert } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
 import { assertNoCollisions, planCommonbook, planRandomKnowledge } from "../../src/lib/migration/plan.ts";
+import { connect } from "./projects.mjs";
 
 const apply = process.argv.includes("--apply");
 const verify = process.argv.includes("--verify");
@@ -25,21 +28,17 @@ function requireEnv(name) {
   return value;
 }
 
-function connect(name, envKey) {
-  return initializeApp({ credential: cert(JSON.parse(requireEnv(envKey))) }, name);
-}
-
 const ids = {
   randomKnowledgeUid: requireEnv("RANDOM_KNOWLEDGE_UID"),
   commonBookUid: requireEnv("COMMON_BOOK_UID"),
   kindlingUid: requireEnv("KINDLING_UID"),
 };
 
-const rkApp = connect("random-knowledge", "FIREBASE_SERVICE_ACCOUNT_KEY_RANDOM_KNOWLEDGE");
-const cbApp = connect("commonbook", "FIREBASE_SERVICE_ACCOUNT_KEY_COMMON_BOOK");
-const kApp = connect("kindling", "FIREBASE_SERVICE_ACCOUNT_KEY");
+const rkApp = connect("random-knowledge");
+const cbApp = skipCommonbook ? null : connect("commonbook");
+const kApp = connect("kindling");
 const rk = getFirestore(rkApp);
-const cb = getFirestore(cbApp);
+const cb = cbApp && getFirestore(cbApp);
 const kindling = getFirestore(kApp);
 
 /** Every doc under a document reference, as `<collection>/<id>[/<sub>/<id>…]` paths. */
@@ -57,7 +56,7 @@ async function readTree(docRef, prefix = "") {
 
 const list = async (col, query = (c) => c) => (await query(col).get()).docs.map((d) => ({ id: d.id, data: d.data() }));
 
-console.log(apply ? "== APPLY mode: writing to kindling-505ce" : verify ? "== VERIFY: read-only comparison" : "== DRY RUN: nothing will be written");
+console.log(apply ? `== APPLY mode: writing to ${kApp.options.projectId}` : verify ? "== VERIFY: read-only comparison" : "== DRY RUN: nothing will be written");
 
 console.log("\n[1/4] Checking the Kindling user");
 const auth = getAuth(kApp);
