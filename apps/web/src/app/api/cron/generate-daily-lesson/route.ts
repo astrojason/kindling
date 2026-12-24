@@ -14,7 +14,7 @@ import type { CronRunResult, Lesson } from "@/lib/types";
 export const dynamic = "force-dynamic";
 
 const OPENAI_MODEL = process.env.OPENAI_MODEL || "gpt-6-luna";
-const OPENAI_RESEARCH_MODEL = process.env.OPENAI_RESEARCH_MODEL || "gpt-4.1";
+const OPENAI_RESEARCH_MODEL = process.env.OPENAI_RESEARCH_MODEL || "gpt-6-luna";
 const MAX_ATTEMPTS_PER_USER = 3;
 
 /** Something outside any one user's lesson (OpenAI credits, the token tracker) stopped the whole run. */
