@@ -20,7 +20,7 @@
     "dev": "npm --prefix apps/web run dev",
     "build": "npm --prefix apps/web run build",
     "lint": "npm --prefix apps/web run lint",
-    "test": "npm --prefix apps/web run test",
+    "test": "npm --prefix apps/web run test && npm --prefix apps/mobile run test",
     "mobile": "npm --prefix apps/mobile run start",
     "icons": "node scripts/icons/generate.mjs",
     "install:iphone": "bash scripts/ios-install iPhone",
