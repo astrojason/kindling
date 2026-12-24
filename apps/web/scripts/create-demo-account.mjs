@@ -7,8 +7,8 @@
 // If no password is given, a random one is generated and printed. Re-running for
 // an existing email resets its password and re-grants access.
 import { randomBytes } from "node:crypto";
-import { getApps, initializeApp, cert } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
+import { getAdminApp } from "./admin-app.mjs";
 import { getFirestore } from "firebase-admin/firestore";
 
 const [email, givenPassword] = process.argv.slice(2);
@@ -17,13 +17,6 @@ if (!email) {
   process.exit(1);
 }
 const password = givenPassword ?? randomBytes(12).toString("base64url");
-
-function getAdminApp() {
-  if (getApps().length) return getApps()[0];
-  const raw = process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
-  if (raw) return initializeApp({ credential: cert(JSON.parse(raw)) });
-  return initializeApp();
-}
 
 const app = getAdminApp();
 const auth = getAuth(app);

@@ -6,21 +6,14 @@
 //
 // Other claims on the account are kept. The person must sign out and back in (or wait for their ID
 // token to refresh, within about an hour) for the change to take effect.
-import { getApps, initializeApp, cert } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
+import { getAdminApp } from "./admin-app.mjs";
 import { mergeRoleClaim } from "../src/lib/claims.ts";
 
 const [action, role, email] = process.argv.slice(2);
 if (!["grant", "revoke"].includes(action) || !["admin", "superadmin"].includes(role) || !email) {
   console.error("Usage: node scripts/set-role.mjs <grant|revoke> <admin|superadmin> <email>");
   process.exit(1);
-}
-
-function getAdminApp() {
-  if (getApps().length) return getApps()[0];
-  const raw = process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
-  if (raw) return initializeApp({ credential: cert(JSON.parse(raw)) });
-  return initializeApp();
 }
 
 const auth = getAuth(getAdminApp());
