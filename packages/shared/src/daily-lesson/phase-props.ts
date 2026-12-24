@@ -16,3 +16,9 @@ export const resultsProps = (lesson: Lesson, { lessonKey, earnedXp, rewardError,
   onMore: () => actions.adjustWeight(lesson.category, 4),
   onLess: () => actions.adjustWeight(lesson.category, -4),
 });
+
+/** What to say while the lesson is not there yet, or null once it is. */
+export function waitingText(phase: State["phase"]): string | null {
+  if (phase === "loading") return "Setting things up";
+  return phase === "generating" ? "Researching and checking today’s lesson" : null;
+}

@@ -1,6 +1,6 @@
 {
   "name": "@random-knowledge/shared",
-  "version": "1.38.5",
+  "version": "1.38.6",
   "private": true,
   "type": "module",
   "exports": {
@@ -20,7 +20,9 @@
     "./plan-summary": "./src/plan-summary.ts",
     "./view-props": "./src/view-props.ts",
     "./note-sections": "./src/note-sections.ts",
+    "./phase-body": "./src/daily-lesson/phase-body.ts",
     "./phase-props": "./src/daily-lesson/phase-props.ts",
+    "./create-auth-context": "./src/hooks/create-auth-context.ts",
     "./use-daily-lesson": "./src/daily-lesson/use-daily-lesson.ts",
     "./paused-generation": "./src/paused-generation.ts",
     "./lesson-storage": "./src/lesson-storage.ts",

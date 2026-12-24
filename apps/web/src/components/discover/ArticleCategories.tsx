@@ -1,18 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import type { ArticleCategoriesProps } from "@random-knowledge/shared/view-props";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useToast } from "@/components/Toast";
 import { requestJson } from "@/lib/api-client";
 
 /** An article's categories as chips, each with a button that takes it off this article (after a confirmation). */
-export function ArticleCategories({ articleId, title, categories, getToken, onRemoved }: {
-  articleId: number;
-  title: string;
-  categories: string[];
-  getToken: () => Promise<string>;
-  onRemoved: (category: string) => void;
-}) {
+export function ArticleCategories({ articleId, title, categories, getToken, onRemoved }: ArticleCategoriesProps) {
+
   const toast = useToast();
   const [confirming, setConfirming] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -23,9 +19,10 @@ export function ArticleCategories({ articleId, title, categories, getToken, onRe
     setError(null);
     try {
       await requestJson("/api/discover/remove-category", await getToken(), { method: "POST", body: JSON.stringify({ articleId, name: category }) });
-      toast(`Took “${category}” off “${title}”.`);
+      const notice = `Took “${category}” off “${title}”.`;
+      toast(notice);
       setConfirming(null);
-      onRemoved(category);
+      onRemoved(category, notice);
     } catch (err) {
       console.error("Failed to take a category off an article", err);
       setError(err instanceof Error ? err.message : String(err));

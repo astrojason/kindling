@@ -1,4 +1,3 @@
-import { preReviewProps, quizProps, resultsProps } from "@random-knowledge/shared/phase-props";
 import { useEffect, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SymbolView } from "expo-symbols";
@@ -9,18 +8,13 @@ import { useAuth } from "../lib/auth-context";
 import { useIsTablet } from "../lib/layout";
 import { radius, useTheme } from "../lib/theme";
 import { useDailyLesson } from "../hooks/useDailyLesson";
+import { LessonPhase } from "../components/LessonPhase";
 import { CategoriesSavedModal } from "../components/CategoriesSavedModal";
 import { CategoryPicker } from "../components/CategoryPicker";
-import { DoneView } from "../components/DoneView";
-import { ErrorView } from "../components/ErrorView";
 import { HeaderMenu } from "../components/HeaderMenu";
-import { LessonView } from "../components/LessonView";
-import { LoadingView } from "../components/LoadingView";
-import { PreReviewView } from "../components/PreReviewView";
-import { QuizView } from "../components/QuizView";
 import { StreakStatus } from "../components/StreakStatus";
 import { TodayHome } from "../components/TodayHome";
-import { Button, Card } from "../components/ui";
+import { Card } from "../components/ui";
 
 export function DailyLessonScreen({ onFlowChange, onOpenReview, onOpenNote, refreshKey }: { onFlowChange: (inFlow: boolean) => void; onOpenReview: () => void; onOpenNote: (id: string) => void; refreshKey: number }) {
   const theme = useTheme();
@@ -138,32 +132,6 @@ export function DailyLessonScreen({ onFlowChange, onOpenReview, onOpenNote, refr
 
       </Card>
     </ScrollView>
-  );
-}
-
-function LessonPhase({ state, uid }: { state: ReturnType<typeof useDailyLesson>; uid?: string }) {
-  const theme = useTheme();
-  const { phase, lessonKey: date, lesson, progress, errorMessage, actions } = state;
-  if (phase === "loading") return <LoadingView text="Setting things up" />;
-  if (phase === "generating") return <LoadingView text="Researching and checking today’s lesson" />;
-  if (phase === "error") return <ErrorView message={errorMessage ?? "Unknown error"} onRetry={actions.retry} />;
-  if (!lesson) return null;
-  if (phase === "prereview") return <PreReviewView {...preReviewProps(lesson, state)} />;
-  if (phase === "lesson") return <LessonView lesson={lesson} date={date} onStartQuiz={actions.startQuiz} />;
-  if (phase === "quiz") return <QuizView {...quizProps(lesson, state)} />;
-  if (phase !== "done" || !progress) return null;
-  const next = state.plan.find((item) => item.status === "ready" && !item.done && item.key !== date);
-  const waiting = state.plan.some((item) => !item.done && item.key !== date && (item.status === "queued" || item.status === "generating"));
-  return (
-    <View>
-      {(next || waiting) && (
-        <View style={{ backgroundColor: theme.accentSoft, borderRadius: radius.md, padding: 16, marginBottom: 16, alignItems: "center", gap: 10 }}>
-          <Text style={{ color: theme.fgStrong, fontSize: 14, fontWeight: "800" }}>{next ? "Keep going with today’s plan" : "Your next lesson is being prepared…"}</Text>
-          {next ? <Button title={`Next lesson: ${next.title}`} onPress={() => void actions.openLesson(next.key)} /> : <LoadingView text="Preparing" />}
-        </View>
-      )}
-      <DoneView {...resultsProps(lesson, state)} progress={progress} uid={uid} />
-    </View>
   );
 }
 

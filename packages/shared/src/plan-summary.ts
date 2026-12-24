@@ -24,3 +24,9 @@ export function planSummary(plan: PlanItem[]) {
     ctaLabel: planCta(!!next, doneCount, preparing),
   };
 }
+
+/** After finishing `currentKey`: the next lesson ready to open, and whether another is still on its way. */
+export function upNext(plan: PlanItem[], currentKey: string) {
+  const rest = plan.filter((item) => !item.done && item.key !== currentKey);
+  return { next: rest.find((item) => item.status === "ready"), waiting: rest.some(isPreparing) };
+}

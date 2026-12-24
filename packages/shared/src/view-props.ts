@@ -41,3 +41,11 @@ export interface CategoryPickerProps<Key> {
 }
 
 export type SavedSpeed = { loading: boolean; data: number | null; error: string | null };
+
+export interface ArticleCategoriesProps {
+  articleId: number;
+  title: string;
+  categories: string[];
+  getToken: () => Promise<string>;
+  onRemoved: (category: string, notice: string) => void;
+}

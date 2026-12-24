@@ -27,7 +27,7 @@ export async function authorizeDiscover(request: Request): Promise<NextResponse 
 }
 
 /** A positive whole number from a JSON body field, or null. */
-export function parseArticleId(value: unknown): number | null {
+function parseArticleId(value: unknown): number | null {
   return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : null;
 }
 

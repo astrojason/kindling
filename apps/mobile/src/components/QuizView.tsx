@@ -1,9 +1,10 @@
 import { plainMath } from "@random-knowledge/shared/math";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { answerState, DONT_REMEMBER, type QuizState } from "@random-knowledge/shared/quiz";
 import type { Lesson } from "@random-knowledge/shared/types";
 import { useTheme } from "../lib/theme";
 import { OptionButton } from "./OptionButton";
+import { QuestionHeading } from "./QuestionHeading";
 import { Button } from "./ui";
 
 export function QuizView({
@@ -23,10 +24,7 @@ export function QuizView({
 
   return (
     <View>
-      <Text style={{ color: theme.fgMuted, fontSize: 12, marginBottom: 6 }}>
-        Question {quiz.qIndex + 1} of {lesson.quiz.length}
-      </Text>
-      <Text style={[styles.question, { color: theme.fgStrong }]}>{plainMath(q.question)}</Text>
+      <QuestionHeading index={quiz.qIndex} total={lesson.quiz.length} question={q.question} />
       <View style={{ marginBottom: 4 }}>
         {q.options.map((option, i) => (
           <OptionButton key={i} text={option} disabled={answered} state={answerState(quiz.selected, i, q.correctIndex)} onPress={() => onSelect(i)} />
@@ -57,7 +55,3 @@ export function QuizView({
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  question: { fontSize: 17, fontWeight: "600", marginBottom: 14 },
-});

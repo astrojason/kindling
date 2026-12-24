@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import type { ArticleCategoriesProps } from "@random-knowledge/shared/view-props";
 import { requestJson } from "../../lib/api";
 import { radius, useTheme } from "../../lib/theme";
 import { ErrorBox } from "../ErrorBox";
 
 /** An article's categories as chips, each with a × that takes it off this article after a confirmation. Mirrors the web's ArticleCategories. */
-export function ArticleCategories({ articleId, title, categories, getToken, onRemoved }: { articleId: number; title: string; categories: string[]; getToken: () => Promise<string>; onRemoved: (category: string, notice: string) => void }) {
+export function ArticleCategories({ articleId, title, categories, getToken, onRemoved }: ArticleCategoriesProps) {
   const theme = useTheme();
   const [removing, setRemoving] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
