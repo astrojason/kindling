@@ -1,6 +1,6 @@
 import * as Notifications from "expo-notifications";
-import { Linking } from "react-native";
 import { adminLinkFromNotification } from "@random-knowledge/shared/notification-link";
+import { openLink } from "./openLink";
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL;
 
@@ -16,7 +16,7 @@ export function configureAdminAlerts(): () => void {
   const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
     const link = adminLinkFromNotification(response.notification.request.content.data, API_BASE_URL);
     if (!link) return;
-    Linking.openURL(link).catch((err) => console.error(`Could not open ${link} from a notification`, err));
+    void openLink(link);
   });
   return () => subscription.remove();
 }

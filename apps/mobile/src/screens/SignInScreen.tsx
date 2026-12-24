@@ -1,11 +1,12 @@
 import * as AppleAuthentication from "expo-apple-authentication";
 import { useState } from "react";
-import { Image, Linking, ScrollView, StyleSheet, Text, useColorScheme, View } from "react-native";
+import { Image, ScrollView, StyleSheet, Text, useColorScheme, View } from "react-native";
 import { CATEGORIES } from "@random-knowledge/shared/categories";
 import { useAuth } from "../lib/auth-context";
 import { radius, useTheme } from "../lib/theme";
 import { Card, Button, LinkText } from "../components/ui";
 import { EmailSignInScreen } from "./EmailSignInScreen";
+import { openLink } from "../lib/openLink";
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL;
 
@@ -76,11 +77,11 @@ export function SignInScreen() {
         {API_BASE_URL && (
           <Text style={{ color: theme.fgMuted, fontSize: 11, marginTop: 18, textAlign: "center" }}>
             By signing in you agree to the{" "}
-            <Text style={{ color: theme.accent }} onPress={() => Linking.openURL(`${API_BASE_URL}/terms`)}>
+            <Text style={{ color: theme.accent }} onPress={() => void openLink(`${API_BASE_URL}/terms`)}>
               Terms of Service
             </Text>{" "}
             and{" "}
-            <Text style={{ color: theme.accent }} onPress={() => Linking.openURL(`${API_BASE_URL}/privacy`)}>
+            <Text style={{ color: theme.accent }} onPress={() => void openLink(`${API_BASE_URL}/privacy`)}>
               Privacy Policy
             </Text>
             .

@@ -1,6 +1,7 @@
-import { Linking, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import type { Lesson } from "@random-knowledge/shared/types";
 import { useTheme } from "../lib/theme";
+import { openLink } from "../lib/openLink";
 
 export function DeepLinks({ lesson }: { lesson: Lesson }) {
   const theme = useTheme();
@@ -10,7 +11,7 @@ export function DeepLinks({ lesson }: { lesson: Lesson }) {
     <View style={styles.row}>
       {lesson.wikiQuery && (
         <Text
-          onPress={() => Linking.openURL(`https://en.wikipedia.org/w/index.php?search=${encodeURIComponent(lesson.wikiQuery)}`)}
+          onPress={() => void openLink(`https://en.wikipedia.org/w/index.php?search=${encodeURIComponent(lesson.wikiQuery)}`)}
           style={{ color: theme.accent, fontSize: 13, fontWeight: "500", textDecorationLine: "underline" }}
         >
           Go deeper on Wikipedia
@@ -18,7 +19,7 @@ export function DeepLinks({ lesson }: { lesson: Lesson }) {
       )}
       {lesson.youtubeQuery && (
         <Text
-          onPress={() => Linking.openURL(`https://www.youtube.com/results?search_query=${encodeURIComponent(lesson.youtubeQuery)}`)}
+          onPress={() => void openLink(`https://www.youtube.com/results?search_query=${encodeURIComponent(lesson.youtubeQuery)}`)}
           style={{ color: theme.rust, fontSize: 13, fontWeight: "500", textDecorationLine: "underline" }}
         >
           Find a YouTube explainer

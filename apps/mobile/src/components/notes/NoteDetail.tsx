@@ -1,6 +1,6 @@
 import { NOTE_SECTIONS } from "@random-knowledge/shared/note-sections";
 import { useEffect, useState, type ReactNode } from "react";
-import { Alert, AppState, Linking, StyleSheet, Text, View } from "react-native";
+import { Alert, AppState, StyleSheet, Text, View } from "react-native";
 import type { Note } from "@random-knowledge/shared/notes";
 import { dueLabel } from "@random-knowledge/shared/notes-view";
 import { useStudyTimer } from "../../hooks/useStudyTimer";
@@ -12,6 +12,7 @@ import { MarkdownBody } from "./MarkdownBody";
 import { PastSessions } from "./PastSessions";
 import { SavedSpeedReader } from "./SavedSpeedReader";
 import { StrengthBar } from "./StrengthBar";
+import { openLink } from "../../lib/openLink";
 
 /** One reading stretch counts at most this long, so a note left open does not count as hours of study. */
 const MAX_READING_SECONDS = 10 * 60;
@@ -88,7 +89,7 @@ export function NoteDetail({ uid, note, onBack, onEdit, onQuiz, onDeleted }: { u
       <Text style={{ color: theme.accent, fontSize: 11, fontWeight: "800", letterSpacing: 0.5, marginTop: 14 }}>{note.tag.toUpperCase()}</Text>
       <Text style={[styles.title, { color: theme.fgStrong }]}>{note.title}</Text>
       {note.source_url && (
-        <Text numberOfLines={1} style={{ color: theme.accent, fontSize: 12, textDecorationLine: "underline", marginTop: 2 }} onPress={() => Linking.openURL(note.source_url as string).catch((err) => console.error("Could not open the source", err))}>
+        <Text numberOfLines={1} style={{ color: theme.accent, fontSize: 12, textDecorationLine: "underline", marginTop: 2 }} onPress={() => void openLink(note.source_url as string)}>
           {note.source_url}
         </Text>
       )}

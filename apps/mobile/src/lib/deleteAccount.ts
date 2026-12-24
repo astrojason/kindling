@@ -5,6 +5,7 @@ import {
   revokeAccessToken,
   type User,
 } from "@firebase/auth";
+import { Alert } from "react-native";
 import { GoogleSignin } from "@react-native-google-signin/google-signin";
 import { auth } from "./firebase";
 import { requestAppleCredential } from "./appleSignIn";
@@ -45,6 +46,10 @@ export async function deleteAccount(user: User, password?: string): Promise<bool
   if (appleAuthorizationCode) await revokeAccessToken(auth, appleAuthorizationCode);
   await deleteAccountData(user.uid);
   await deleteUser(user);
-  await GoogleSignin.signOut().catch((err) => console.warn("Google sign-out after account deletion failed", err));
+  // The account is already gone, so a failure here must be said without reporting the deletion as failed.
+  await GoogleSignin.signOut().catch((err) => {
+    console.error("Google sign-out after account deletion failed", err);
+    Alert.alert("Account deleted", `Google sign-out failed: ${err instanceof Error ? err.message : String(err)}`);
+  });
   return true;
 }

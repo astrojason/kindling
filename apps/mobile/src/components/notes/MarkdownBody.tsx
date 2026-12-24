@@ -1,8 +1,8 @@
 import { useMemo } from "react";
-import { Linking } from "react-native";
 import Markdown from "react-native-markdown-display";
 import { breakUpProse } from "@random-knowledge/shared/prose";
 import { radius, useTheme } from "../../lib/theme";
+import { openLink } from "../../lib/openLink";
 
 /** A note field rendered as Markdown (never raw HTML; only http(s) links open), with one long paragraph broken into short ones. */
 export function MarkdownBody({ children }: { children: string }) {
@@ -26,7 +26,7 @@ export function MarkdownBody({ children }: { children: string }) {
     <Markdown
       style={styles}
       onLinkPress={(url) => {
-        if (/^https?:\/\//i.test(url)) Linking.openURL(url).catch((err) => console.error(`Could not open ${url}`, err));
+        if (/^https?:\/\//i.test(url)) void openLink(url);
         return false;
       }}
     >

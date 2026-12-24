@@ -1,8 +1,9 @@
-import { Linking, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { plainMath } from "@random-knowledge/shared/math";
 import type { Lesson } from "@random-knowledge/shared/types";
 import { useTheme } from "../lib/theme";
 import { DiagramView } from "./DiagramView";
+import { openLink } from "../lib/openLink";
 
 export function LessonBody({ lesson }: { lesson: Lesson }) {
   const theme = useTheme();
@@ -19,7 +20,7 @@ export function LessonBody({ lesson }: { lesson: Lesson }) {
               return (
                 <Text
                   key={id}
-                  onPress={() => Linking.openURL(source.url)}
+                  onPress={() => void openLink(source.url)}
                   style={{ color: theme.accent, fontSize: 11, fontWeight: "700" }}
                 >
                   {" "}[{id}]
@@ -36,7 +37,7 @@ export function LessonBody({ lesson }: { lesson: Lesson }) {
           {lesson.sources.map((source, i) => (
             <Text
               key={source.url}
-              onPress={() => Linking.openURL(source.url)}
+              onPress={() => void openLink(source.url)}
               style={{ color: theme.accent, fontSize: 12, marginBottom: 4, textDecorationLine: "underline" }}
             >
               {i + 1}. {source.title}
