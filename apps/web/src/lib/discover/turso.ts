@@ -41,25 +41,31 @@ export interface DiscoverFilterOptions {
 /** Makes `%`, `_` and `\` in user text match themselves inside a LIKE pattern (used with ESCAPE '\'). */
 const escapeLike = (text: string) => text.replace(/[\\%_]/g, "\\$&");
 
-function rowToArticle(row: Row): DiscoverArticle {
-  let keywords: string[] = [];
+function parseKeywords(row: Row): string[] {
   try {
     const parsed = JSON.parse(String(row.keywords ?? "[]"));
-    if (Array.isArray(parsed)) keywords = parsed;
+    return Array.isArray(parsed) ? parsed : [];
   } catch (err) {
     console.error(`Article ${row.id} has a keywords column that is not valid JSON; showing it without keywords`, err);
+    return [];
   }
-  const categories = String(row.categories ?? "");
+}
+
+const textColumn = (value: unknown) => String(value ?? "");
+const numberColumn = (value: unknown) => Number(value ?? 0);
+
+function rowToArticle(row: Row): DiscoverArticle {
+  const categories = textColumn(row.categories);
   return {
     id: Number(row.id),
-    title: String(row.title ?? ""),
-    url: String(row.url ?? ""),
-    summary: String(row.summary ?? ""),
-    readingTime: Number(row.reading_time ?? 0),
-    keywords,
+    title: textColumn(row.title),
+    url: textColumn(row.url),
+    summary: textColumn(row.summary),
+    readingTime: numberColumn(row.reading_time),
+    keywords: parseKeywords(row),
     categories: categories ? categories.split("||") : [],
-    content: String(row.content ?? ""),
-    createdAt: Number(row.created_timestamp ?? 0),
+    content: textColumn(row.content),
+    createdAt: numberColumn(row.created_timestamp),
   };
 }
 

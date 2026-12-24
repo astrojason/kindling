@@ -20,6 +20,9 @@ const MAX_ATTEMPTS_PER_USER = 3;
 /** Something outside any one user's lesson (OpenAI credits, the token tracker) stopped the whole run. */
 class RunStopped extends Error {}
 
+/** Every attempt at one user's lesson failed; the run carries on with the next user. */
+class GenerationFailed extends Error {}
+
 // Constructed lazily (not at module load) since OPENAI_API_KEY is only
 // available at runtime, not during the build's page-data collection step.
 let openai: OpenAI | null = null;
@@ -48,39 +51,85 @@ async function notifyMobileBadge(uid: string, date: string): Promise<void> {
 
 type GenerationContext = Awaited<ReturnType<typeof getDailyGenerationContextAdmin>>;
 
-/** Generates, saves and logs one user's lesson, retrying a failed attempt; `result` is absent when the run hit the token limit first. */
-async function generateForUser(uid: string, date: string, context: GenerationContext): Promise<{ result?: CronRunResult; stoppedForTokenLimit: boolean }> {
+/** `result` is absent when the run hit the token limit first. */
+type Outcome = { result?: CronRunResult; stoppedForTokenLimit: boolean };
+
+/** One attempt's lesson. Running out of credits stops the whole run; any other failure can be retried. */
+async function attemptLesson(context: GenerationContext, category: Lesson["category"]): Promise<Lesson> {
+  try {
+    const lesson = await generateSourcedLesson(getOpenAI(), {
+      category,
+      recentTitles: context.history.slice(-12).map((entry) => entry.title),
+      model: OPENAI_MODEL,
+      researchModel: OPENAI_RESEARCH_MODEL,
+      onTokens: reportTokensUsed,
+    });
+    return { category, ...lesson };
+  } catch (err) {
+    // Retrying (or moving on to the next user) can't help until someone adds credits.
+    if (isOutOfCredits(err)) throw new RunStopped(`OpenAI has no credits remaining: ${(err as Error).message}`);
+    throw err;
+  }
+}
+
+/** A lesson for the user, retrying a failed attempt; null when the token limit is reached first. Throws the last failure. */
+async function lessonWithRetries(uid: string, context: GenerationContext): Promise<Lesson | null> {
   const recentCats = context.history.slice(-2).map((entry) => entry.category);
   const category = pickCategory(context.weights, recentCats, context.selectedCategories);
-  const recentTitles = context.history.slice(-12).map((entry) => entry.title);
-
-  let generated: Lesson | null = null;
   let lastError: unknown;
   for (let attempt = 1; attempt <= MAX_ATTEMPTS_PER_USER; attempt++) {
-    if (await tokenLimitReached()) return { stoppedForTokenLimit: true };
+    if (await tokenLimitReached()) return null;
     try {
-      const lesson = await generateSourcedLesson(getOpenAI(), {
-        category,
-        recentTitles,
-        model: OPENAI_MODEL,
-        researchModel: OPENAI_RESEARCH_MODEL,
-        onTokens: reportTokensUsed,
-      });
-      generated = { category, ...lesson };
-      break;
+      return await attemptLesson(context, category);
     } catch (err) {
-      // Retrying (or moving on to the next user) can't help until someone adds credits.
-      if (isOutOfCredits(err)) throw new RunStopped(`OpenAI has no credits remaining: ${(err as Error).message}`);
+      if (err instanceof RunStopped) throw err;
       lastError = err;
       console.error(`Daily-lesson cron: attempt ${attempt} failed for user ${uid}`, err);
     }
   }
+  throw new GenerationFailed(lastError instanceof Error ? lastError.message : "Unknown error");
+}
 
-  if (!generated) return { result: { uid, status: "failed", error: lastError instanceof Error ? lastError.message : "Unknown error" }, stoppedForTokenLimit: false };
-  generated = await attachLessonAudio(`lesson-audio/${uid}/${date}.mp3`, generated);
-  await saveDailyLessonAdmin(uid, date, generated, context.history);
-  await logGenerationAdmin(uid, generated.title, "auto").catch((err) => console.error(`Failed to log lesson generation for ${uid}`, err));
+/** Generates, saves and logs one user's lesson. */
+async function generateForUser(uid: string, date: string, context: GenerationContext): Promise<Outcome> {
+  let generated: Lesson | null;
+  try {
+    generated = await lessonWithRetries(uid, context);
+  } catch (err) {
+    if (!(err instanceof GenerationFailed)) throw err;
+    return { result: { uid, status: "failed", error: err.message }, stoppedForTokenLimit: false };
+  }
+  if (!generated) return { stoppedForTokenLimit: true };
+  const lesson = await attachLessonAudio(`lesson-audio/${uid}/${date}.mp3`, generated);
+  await saveDailyLessonAdmin(uid, date, lesson, context.history);
+  await logGenerationAdmin(uid, lesson.title, "auto").catch((err) => console.error(`Failed to log lesson generation for ${uid}`, err));
   return { result: { uid, status: "generated" }, stoppedForTokenLimit: false };
+}
+
+/** What happens for one user: skipped when paused or already served, otherwise generated if the budget allows. */
+async function processUser(uid: string, date: string, paused: Set<string>): Promise<Outcome> {
+  if (paused.has(uid)) return { result: { uid, status: "auto-generation-off" }, stoppedForTokenLimit: false };
+  if (await tokenLimitReached()) return { stoppedForTokenLimit: true };
+  const context = await getDailyGenerationContextAdmin(uid, date);
+  if (context.existingLesson) return { result: { uid, status: "already-had-lesson" }, stoppedForTokenLimit: false };
+  return generateForUser(uid, date, context);
+}
+
+/** Works through the users until done, the token budget is spent, or something stops the whole run. */
+async function runGeneration(uids: string[], date: string, paused: Set<string>) {
+  const results: CronRunResult[] = [];
+  try {
+    for (const uid of uids) {
+      const outcome = await processUser(uid, date, paused);
+      if (outcome.result) results.push(outcome.result);
+      if (outcome.stoppedForTokenLimit) return { results, stoppedForTokenLimit: true, stopReason: null };
+    }
+  } catch (err) {
+    if (!(err instanceof TokenTrackerError || err instanceof RunStopped)) throw err;
+    console.error("Daily-lesson cron: quitting the run", err);
+    return { results, stoppedForTokenLimit: false, stopReason: err.message };
+  }
+  return { results, stoppedForTokenLimit: false, stopReason: null };
 }
 
 /**
@@ -108,41 +157,7 @@ export async function POST(request: Request) {
     listPausedUserIds().then((ids) => new Set(ids)),
   ]);
   const uids = [...new Set([...granted, ...superadmins])];
-  const results: CronRunResult[] = [];
-  let stoppedForTokenLimit = false;
-
-  let stopReason: string | null = null;
-
-  try {
-    for (const uid of uids) {
-      if (pausedUids.has(uid)) {
-        results.push({ uid, status: "auto-generation-off" });
-        continue;
-      }
-
-      if (await tokenLimitReached()) {
-        stoppedForTokenLimit = true;
-        break;
-      }
-
-      const context = await getDailyGenerationContextAdmin(uid, date);
-      if (context.existingLesson) {
-        results.push({ uid, status: "already-had-lesson" });
-        continue;
-      }
-
-      const outcome = await generateForUser(uid, date, context);
-      if (outcome.result) results.push(outcome.result);
-      if (outcome.stoppedForTokenLimit) {
-        stoppedForTokenLimit = true;
-        break;
-      }
-    }
-  } catch (err) {
-    if (!(err instanceof TokenTrackerError || err instanceof RunStopped)) throw err;
-    console.error("Daily-lesson cron: quitting the run", err);
-    stopReason = err.message;
-  }
+  const { results, stoppedForTokenLimit, stopReason } = await runGeneration(uids, date, pausedUids);
 
   // Everyone, not just users who got a new lesson: reviews fall due and earlier runs may have generated the lesson already.
   await Promise.all(uids.map((uid) => notifyMobileBadge(uid, date)));

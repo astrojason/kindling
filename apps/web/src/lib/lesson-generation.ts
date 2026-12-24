@@ -83,15 +83,20 @@ function parsePreQuiz(raw: unknown): QuizQuestion[] | undefined {
   return undefined;
 }
 
+const isDiagramLabel = (label: unknown) => isObject(label) && isText(label.term) && isText(label.note);
+
+function isDiagram(value: unknown): value is LessonDiagram {
+  if (!isObject(value) || !isText(value.title) || !isText(value.subtitle)) return false;
+  const { labels, principles } = value;
+  return Array.isArray(labels) && labels.length === 4 && labels.every(isDiagramLabel) &&
+    Array.isArray(principles) && principles.length >= 2 && principles.every(isText);
+}
+
 /** The diagram and games are extras like the pre-review questions: a bad one is dropped (loudly), never the sourced lesson. */
 function parseDiagram(value: unknown): LessonDiagram | undefined {
   if (value === undefined) return undefined;
-  const ok = isObject(value) && isText(value.title) && isText(value.subtitle) &&
-    Array.isArray(value.labels) && value.labels.length === 4 &&
-    value.labels.every((label) => isObject(label) && isText(label.term) && isText(label.note)) &&
-    Array.isArray(value.principles) && value.principles.length >= 2 && value.principles.every(isText);
-  if (ok) {
-    const { title, subtitle, labels, principles } = value as unknown as LessonDiagram;
+  if (isDiagram(value)) {
+    const { title, subtitle, labels, principles } = value;
     return { title, subtitle, labels: labels.map(({ term, note }) => ({ term, note })), principles };
   }
   console.warn("Dropping an invalid diagram from the generated lesson", value);
@@ -179,39 +184,54 @@ function parseLessonContent(value: unknown) {
   return value as typeof value & { title: string; body: string[]; wikiQuery: string; youtubeQuery: string };
 }
 
-function parseLesson(input: unknown, sources: LessonSource[]): GeneratedLesson {
-  const value = parseLessonContent(input);
-  if (!Array.isArray(value.quiz) || value.quiz.length !== 3 || !value.quiz.every(isQuizQuestion)) {
+function parseQuiz(quiz: unknown): QuizQuestion[] {
+  if (!Array.isArray(quiz) || quiz.length !== 3 || !quiz.every(isQuizQuestion)) {
     throw new Error("The lesson quiz was invalid. Please try again.");
   }
+  return quiz;
+}
 
-  if (!Array.isArray(value.paragraphSources) || value.paragraphSources.length !== 3 ||
-      !value.paragraphSources.every((refs: unknown) => Array.isArray(refs) && refs.length > 0 &&
-        refs.every((id: unknown) => Number.isInteger(id) && Number(id) >= 1 && Number(id) <= sources.length))) {
+/** One list of source numbers per paragraph, which together must cite at least two publishers. */
+function parseParagraphSources(value: unknown, sources: LessonSource[]): number[][] {
+  const isRef = (id: unknown) => Number.isInteger(id) && Number(id) >= 1 && Number(id) <= sources.length;
+  const isRefList = (refs: unknown) => Array.isArray(refs) && refs.length > 0 && refs.every(isRef);
+  if (!Array.isArray(value) || value.length !== 3 || !value.every(isRefList)) {
     throw new Error("A lesson paragraph is missing valid source references. Please try again.");
   }
-  const used = new Set<number>((value.paragraphSources as number[][]).flat());
+  const used = new Set<number>((value as number[][]).flat());
   if (distinctPublishers([...used].map((id) => sources[id - 1].url)).size < 2) throw new Error("The lesson needs corroborating source references. Please try again.");
+  return value as number[][];
+}
 
-  // Construct the response explicitly: generated URLs and extra model fields are never trusted.
+const WRITING_FAULTS = [
+  { found: hasCitationMarker, message: "The lesson wrote citation markers into its text, which would repeat the source links. Please try again." },
+  { found: hasDoubledBackslash, message: "The lesson escaped its math twice, so it would show as raw LaTeX. Please try again." },
+  { found: hasBareLatex, message: "The lesson wrote math outside its \\( \\) delimiters, where it would show as raw LaTeX. Please try again." },
+];
+
+/** Throws for text that would not show as written. */
+function assertWriting(written: string[]): void {
+  const fault = WRITING_FAULTS.find(({ found }) => written.some((text) => found(text)));
+  if (fault) throw new Error(fault.message);
+}
+
+/** The extras that were well formed, ready to spread into the lesson. */
+function parseExtras(value: Record<string, unknown>) {
   const preQuiz = parsePreQuiz(value.preQuiz);
   const diagram = parseDiagram(value.diagram);
   const games = parseGames(value.games);
-  const written = strings([value.title, value.body, value.quiz, preQuiz, diagram, games]);
-  if (written.some(hasCitationMarker)) {
-    throw new Error("The lesson wrote citation markers into its text, which would repeat the source links. Please try again.");
-  }
-  if (written.some(hasDoubledBackslash)) {
-    throw new Error("The lesson escaped its math twice, so it would show as raw LaTeX. Please try again.");
-  }
-  if (written.some(hasBareLatex)) {
-    throw new Error("The lesson wrote math outside its \\( \\) delimiters, where it would show as raw LaTeX. Please try again.");
-  }
-  return {
-    title: value.title, body: value.body, wikiQuery: value.wikiQuery, youtubeQuery: value.youtubeQuery,
-    quiz: value.quiz, ...(preQuiz && { preQuiz }), ...(diagram && { diagram }), ...(games && { games }), sources,
-    paragraphSources: value.paragraphSources as number[][],
-  };
+  return { ...(preQuiz && { preQuiz }), ...(diagram && { diagram }), ...(games && { games }) };
+}
+
+function parseLesson(input: unknown, sources: LessonSource[]): GeneratedLesson {
+  const value = parseLessonContent(input);
+  const quiz = parseQuiz(value.quiz);
+  const paragraphSources = parseParagraphSources(value.paragraphSources, sources);
+  // Construct the response explicitly: generated URLs and extra model fields are never trusted.
+  const extras = parseExtras(value);
+  const { title, body, wikiQuery, youtubeQuery } = value;
+  assertWriting(strings([title, body, quiz, extras.preQuiz, extras.diagram, extras.games]));
+  return { title, body, wikiQuery, youtubeQuery, quiz, ...extras, sources, paragraphSources };
 }
 
 export async function generateSourcedLesson(client: OpenAI, options: {

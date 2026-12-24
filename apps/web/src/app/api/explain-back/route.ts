@@ -30,14 +30,17 @@ async function tokensAvailable(): Promise<boolean | NextResponse> {
   }
 }
 
+const isShortText = (value: unknown, max: number): value is string => typeof value === "string" && value.length <= max;
+
+const isParagraphs = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.length > 0 && value.length <= MAX_PARAGRAPHS && value.every((paragraph) => isShortText(paragraph, MAX_PARAGRAPH));
+
 function parseBody(value: unknown): { title: string; body: string[]; explanation: string } | null {
   if (typeof value !== "object" || value === null) return null;
   const { title, body, explanation } = value as Record<string, unknown>;
-  const validBody = Array.isArray(body) && body.length > 0 && body.length <= MAX_PARAGRAPHS &&
-    body.every((paragraph) => typeof paragraph === "string" && paragraph.length <= MAX_PARAGRAPH);
-  if (typeof title !== "string" || title.length > MAX_TITLE || !validBody) return null;
-  if (typeof explanation !== "string" || !explanation.trim() || explanation.length > MAX_EXPLANATION) return null;
-  return { title, body, explanation: explanation.trim() };
+  if (!isShortText(title, MAX_TITLE) || !isParagraphs(body) || !isShortText(explanation, MAX_EXPLANATION)) return null;
+  const trimmed = explanation.trim();
+  return trimmed ? { title, body, explanation: trimmed } : null;
 }
 
 export async function GET(request: Request) {

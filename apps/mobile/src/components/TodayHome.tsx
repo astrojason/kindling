@@ -3,7 +3,6 @@ import { useState, type ReactNode } from "react";
 import { planSummary } from "@random-knowledge/shared/plan-summary";
 import { SymbolView } from "expo-symbols";
 import type { PlanItem } from "@random-knowledge/shared/lesson-plan";
-import { upcomingNotes } from "@random-knowledge/shared/notes-view";
 import { getStreakStatus } from "@random-knowledge/shared/streak";
 import type { StatsData, StreakData } from "@random-knowledge/shared/types";
 import { goalFraction, levelFor, minutesOn, weekDays } from "@random-knowledge/shared/xp";
@@ -51,14 +50,14 @@ export function TodayHome(props: Props) {
 type LayoutProps = Props & { today: Review; badge: ReactNode };
 
 function TabletHome({ date, plan, streak, today, badge, onStart, onOpen, onRetry, onOpenReview, onOpenNote }: LayoutProps) {
-  const { stats, notes, notesError, review, dueToday, dueCount, reviewReady } = today;
+  const { stats, notesError, review, dueToday, dueCount, reviewReady, upcoming } = today;
   return (
     <View style={styles.stack}>
       {badge}
       <TabletToday
           date={date} plan={plan} streakCount={getStreakStatus(streak, date).count} stats={stats ?? null}
           reviewCount={reviewReady ? dueCount : null} reviewHint={review?.hint ?? ""}
-          due={dueToday} upcoming={notes ? upcomingNotes(notes, new Date()).slice(0, 8) : []}
+          due={dueToday} upcoming={upcoming}
           notesError={notesError} onStart={onStart} onOpen={onOpen} onRetry={onRetry} onOpenReview={onOpenReview} onOpenNote={onOpenNote}
       />
     </View>

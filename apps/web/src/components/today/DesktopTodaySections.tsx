@@ -1,4 +1,4 @@
-import { planItemTitle, planSummary } from "@random-knowledge/shared/plan-summary";
+import { planItemTitle, planSummary, planTone } from "@random-knowledge/shared/plan-summary";
 import Link from "next/link";
 import { CATEGORIES } from "@/lib/categories";
 import { formatDateLabel } from "@/lib/date";
@@ -86,25 +86,26 @@ export function DesktopHero({ plan, next, stats, date, onStart, onRetry }: { pla
   );
 }
 
+const TONES = { done: "text-success", failed: "text-rust", next: "text-accent", waiting: "text-fg-muted" };
+
+function PlanCell({ item, isNext, onOpen }: { item: PlanItem; isNext: boolean; onOpen: (key: string) => void }) {
+  const openable = item.status === "ready" && !item.done;
+  return (
+    <button type="button" disabled={!openable} onClick={() => onOpen(item.key)} className={`flex flex-col gap-1.5 border-r border-border px-12 pb-[26px] pt-6 text-left ${isNext ? "bg-accent-soft" : ""} ${openable ? "cursor-pointer hover:bg-accent-soft" : "cursor-default"}`}>
+      <span className="flex justify-between text-[13px] font-black">
+        <span className="text-accent">0{item.slot} · {item.category ? CATEGORIES[item.category] : `Lesson ${item.slot}`}</span>
+        <span className={TONES[planTone(item, isNext)]}>{planRowStatus(item)}</span>
+      </span>
+      <span className={`text-[19px] font-extrabold leading-tight ${openable ? "text-fg-strong" : "text-fg-muted"}`}>{planItemTitle(item)}</span>
+      {item.error && <span className="text-[13px] text-rust">{item.error}</span>}
+    </button>
+  );
+}
+
 export function DesktopPlanStrip({ plan, next, onOpen }: { plan: PlanItem[]; next: PlanItem | undefined; onOpen: (key: string) => void }) {
   return (
   <section className="grid flex-none auto-cols-fr grid-flow-col border-b border-border bg-surface">
-    {plan.map((item) => {
-      const isNext = item === next;
-      const openable = item.status === "ready" && !item.done;
-      return (
-        <button key={item.key} type="button" disabled={!openable} onClick={() => onOpen(item.key)} className={`flex flex-col gap-1.5 border-r border-border px-12 pb-[26px] pt-6 text-left ${isNext ? "bg-accent-soft" : ""} ${openable ? "cursor-pointer hover:bg-accent-soft" : "cursor-default"}`}>
-          <span className="flex justify-between text-[13px] font-black">
-            <span className="text-accent">0{item.slot} · {item.category ? CATEGORIES[item.category] : `Lesson ${item.slot}`}</span>
-            <span className={item.done ? "text-success" : item.status === "error" ? "text-rust" : isNext ? "text-accent" : "text-fg-muted"}>{planRowStatus(item)}</span>
-          </span>
-          <span className={`text-[19px] font-extrabold leading-tight ${item.done || item.status !== "ready" ? "text-fg-muted" : "text-fg-strong"}`}>
-            {planItemTitle(item)}
-          </span>
-          {item.error && <span className="text-[13px] text-rust">{item.error}</span>}
-        </button>
-      );
-    })}
+    {plan.map((item) => <PlanCell key={item.key} item={item} isNext={item === next} onOpen={onOpen} />)}
   </section>
   );
 }

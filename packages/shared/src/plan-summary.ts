@@ -35,3 +35,10 @@ export function upNext(plan: PlanItem[], currentKey: string) {
 export function planItemTitle(item: PlanItem): string {
   return item.title ?? (item.status === "error" ? "Could not prepare this lesson" : "Getting this lesson ready");
 }
+
+/** How a lesson in the wide plan strip stands, for its status colour. */
+export function planTone(item: PlanItem, isNext: boolean): "done" | "failed" | "next" | "waiting" {
+  if (item.done) return "done";
+  if (item.status === "error") return "failed";
+  return isNext ? "next" : "waiting";
+}

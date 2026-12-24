@@ -1,6 +1,6 @@
 {
   "name": "@random-knowledge/shared",
-  "version": "1.38.7",
+  "version": "1.38.8",
   "private": true,
   "type": "module",
   "exports": {
@@ -17,6 +17,7 @@
     "./use-article-card": "./src/use-article-card.ts",
     "./use-access-status": "./src/use-access-status.ts",
     "./hooks/*": "./src/hooks/*.ts",
+    "./today-summary": "./src/today-summary.ts",
     "./plan-summary": "./src/plan-summary.ts",
     "./view-props": "./src/view-props.ts",
     "./note-sections": "./src/note-sections.ts",

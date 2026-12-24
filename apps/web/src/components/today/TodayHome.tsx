@@ -1,8 +1,6 @@
 "use client";
 
-import { dailyReview } from "@random-knowledge/shared/daily-review";
-import { upcomingNotes } from "@random-knowledge/shared/notes-view";
-import { reviewSummary } from "@random-knowledge/shared/review-summary";
+import { todaySummary } from "@random-knowledge/shared/today-summary";
 import { PhoneToday } from "@/components/today/PhoneToday";
 import { DesktopToday } from "@/components/today/DesktopToday";
 import { getStreakStatus } from "@/lib/streak";
@@ -27,17 +25,13 @@ export function TodayHome({
   const { notes, error: notesError } = useNotes(uid);
   const now = new Date();
   const streakCount = getStreakStatus(streak, date).count;
-  const reviewReady = !!progress.data && !!(notes || notesError);
-  const today = dailyReview({ cards: progress.data?.cards ?? [], notes: notes ?? [], now });
-  const reviewCounts = { dueCards: today.cards.length, totalCards: progress.data?.cards.length ?? 0, dueNotes: today.notes.length, totalNotes: notes?.length ?? 0, limitReached: today.limitReached };
-  const review = progress.data ? reviewSummary(reviewCounts) : null;
-  const dueToday = reviewReady ? today.notes : [];
+  const { reviewCounts, review, reviewReady, dueCount, dueToday, upcoming } = todaySummary({ cards: progress.data?.cards, notes, notesError, now });
   return (
     <>
     <DesktopToday
       date={date} plan={plan} streakCount={streakCount} stats={progress.data?.stats ?? null}
-      reviewCount={reviewReady ? review?.count ?? 0 : null} reviewHint={review?.hint ?? ""}
-      due={dueToday} upcoming={notes ? upcomingNotes(notes, now).slice(0, 8) : []} notesError={notesError}
+      reviewCount={reviewReady ? dueCount : null} reviewHint={review?.hint ?? ""}
+      due={dueToday} upcoming={upcoming} notesError={notesError}
       now={now} onStart={onStart} onOpen={onOpen} onRetry={onRetry}
     />
     <PhoneToday
