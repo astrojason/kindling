@@ -1,4 +1,5 @@
 import { MathText } from "@/components/lesson/MathText";
+import { answerState } from "@random-knowledge/shared/quiz";
 import { DONT_REMEMBER } from "@/lib/quiz";
 import type { Lesson } from "@/lib/types";
 
@@ -30,9 +31,7 @@ export function QuizView({
       <p className="mb-3.5 font-heading text-[17px] font-semibold text-fg-strong"><MathText text={q.question} /></p>
       <div className="mb-1">
         {q.options.map((option, i) => {
-          const isCorrect = i === q.correctIndex;
-          const isSelected = i === quiz.selected;
-          const state = !answered ? "idle" : isCorrect ? "correct" : isSelected ? "incorrect" : "idle";
+          const state = answerState(quiz.selected, i, q.correctIndex);
           return (
             <button
               key={i}

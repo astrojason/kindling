@@ -1,3 +1,4 @@
+import { planSummary } from "@random-knowledge/shared/plan-summary";
 import Link from "next/link";
 import { CATEGORIES } from "@/lib/categories";
 import { formatDateLabel } from "@/lib/date";
@@ -46,13 +47,9 @@ export function DesktopHeader({ date, streakCount, xp }: { date: string; streakC
 }
 
 export function DesktopHero({ plan, next, stats, date, onStart, onRetry }: { plan: PlanItem[]; next: PlanItem | undefined; stats: StatsData | null; date: string; onStart: () => void; onRetry: () => void }) {
-  const doneCount = plan.filter((item) => item.done).length;
-  const failed = plan.some((item) => item.status === "error");
-  const preparing = plan.some((item) => item.status === "queued" || item.status === "generating");
-  const allDone = !next && !preparing && !failed && plan.length > 0;
+  const { failed, allDone, ctaLabel } = planSummary(plan);
   const minutes = stats ? minutesOn(stats, date) : 0;
   const goal = stats?.goalMinutes ?? 0;
-  const ctaLabel = next ? (doneCount > 0 ? "Continue today’s plan" : "Start today’s plan") : preparing ? "Preparing your lessons…" : "Review today’s lessons";
   return (
   <section aria-label="Today's plan" className="grid flex-none grid-cols-[minmax(0,1fr)_320px] gap-16 bg-gradient-to-b from-hero-from to-hero-to px-12 pb-10 pt-11 text-hero-fg">
     <div className="flex flex-col gap-3.5">

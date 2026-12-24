@@ -1,8 +1,8 @@
+import type { DoneViewProps } from "@random-knowledge/shared/view-props";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { CATEGORIES } from "@random-knowledge/shared/categories";
 import { gameFor } from "@random-knowledge/shared/games";
-import type { DailyProgress, Lesson } from "@random-knowledge/shared/types";
 import { useTheme } from "../lib/theme";
 import { ErrorBox } from "./ErrorBox";
 import { GameView } from "./games/GameView";
@@ -12,25 +12,8 @@ import { QuizReview } from "./QuizReview";
 import { ShareLessonButton } from "./ShareLessonButton";
 import { TopicPreference } from "./TopicPreference";
 
-export function DoneView({
-  lesson,
-  date,
-  progress,
-  onMore,
-  onLess,
-  uid,
-  earnedXp,
-  rewardError,
-}: {
-  lesson: Lesson;
-  date: string;
-  progress: DailyProgress;
-  onMore: () => Promise<void>;
-  onLess: () => Promise<void>;
-  uid?: string;
-  earnedXp?: number | null;
-  rewardError?: string | null;
-}) {
+export function DoneView({ lesson, date, progress, onMore, onLess, uid, earnedXp, rewardError }: DoneViewProps) {
+
   const theme = useTheme();
   const [gamePlayed, setGamePlayed] = useState(!!progress.gamePlayed);
   const game = gameFor(lesson, date);

@@ -1,7 +1,8 @@
 import { plainMath } from "@random-knowledge/shared/math";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { Lesson } from "@random-knowledge/shared/types";
-import { radius, useTheme } from "../lib/theme";
+import { useTheme } from "../lib/theme";
+import { OptionButton } from "./OptionButton";
 
 /** Guess-first questions before the lesson: any answer moves on (a wrong guess still primes the reading); skipping goes straight to it. */
 export function PreReviewView({
@@ -30,11 +31,7 @@ export function PreReviewView({
       </Text>
       <Text style={[styles.question, { color: theme.fgStrong }]}>{plainMath(q.question)}</Text>
       <View style={{ marginBottom: 4 }}>
-        {q.options.map((option, i) => (
-          <Pressable key={i} onPress={onAnswer} style={[styles.option, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-            <Text style={{ color: theme.fg, fontSize: 14.5 }}>{plainMath(option)}</Text>
-          </Pressable>
-        ))}
+        {q.options.map((option, i) => <OptionButton key={i} text={option} onPress={onAnswer} />)}
       </View>
       <Pressable onPress={onSkip} accessibilityRole="button">
         <Text style={{ color: theme.fgMuted, fontSize: 13, textDecorationLine: "underline" }}>Skip to the lesson</Text>
@@ -45,5 +42,4 @@ export function PreReviewView({
 
 const styles = StyleSheet.create({
   question: { fontSize: 17, fontWeight: "600", marginBottom: 14 },
-  option: { borderRadius: radius.sm, borderWidth: 2, paddingVertical: 12, paddingHorizontal: 14, marginBottom: 8 },
 });

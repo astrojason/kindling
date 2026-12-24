@@ -1,31 +1,17 @@
+import type { CategoryPickerProps } from "@random-knowledge/shared/view-props";
+import { useCategorySelection } from "@random-knowledge/shared/hooks/use-category-selection";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { CATEGORIES, CATEGORY_KEYS, matchCategories, type CategoryKey } from "@random-knowledge/shared/categories";
 import { radius, useTheme } from "../lib/theme";
 import { Button, LinkText } from "./ui";
 
-export function CategoryPicker({
-  selectedCategories,
-  onSave,
-  onCancel,
-  editing = Boolean(onCancel),
-  compact = false,
-  filterable = false,
-}: {
-  selectedCategories: CategoryKey[];
-  onSave: (categories: CategoryKey[]) => Promise<void>;
-  onCancel?: () => void;
-  /** Changing an existing choice (not the first-run one): different wording and button. Defaults to true when there is a cancel. */
-  editing?: boolean;
-  /** Sits inside a settings screen: a section-sized heading and no divider under it. */
-  compact?: boolean;
+export function CategoryPicker({ selectedCategories, onSave, onCancel, editing = Boolean(onCancel), compact = false, filterable = false }: CategoryPickerProps<CategoryKey> & {
   /** A filter box above the list; Select all / Clear all then act on the categories it shows. */
   filterable?: boolean;
 }) {
   const theme = useTheme();
-  const [selected, setSelected] = useState(selectedCategories);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { selected, setSelected, saving, error, save } = useCategorySelection(selectedCategories, onSave);
   const [filter, setFilter] = useState("");
   const shown = matchCategories(filter);
   const filtering = shown.length !== CATEGORY_KEYS.length;
@@ -34,18 +20,6 @@ export function CategoryPicker({
     setSelected((current) => (current.includes(key) ? current.filter((k) => k !== key) : [...current, key]));
   }
 
-  async function save() {
-    if (saving || !selected.length) return;
-    setSaving(true);
-    setError(null);
-    try {
-      await onSave(selected);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save your categories. Please try again.");
-    } finally {
-      setSaving(false);
-    }
-  }
 
   return (
     <View style={compact ? undefined : [styles.container, { borderColor: theme.border }]}>

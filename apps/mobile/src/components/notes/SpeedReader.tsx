@@ -1,25 +1,17 @@
-import { useMemo, useState } from "react";
-import { useRsvpPlayback } from "@random-knowledge/shared/hooks/use-rsvp-playback";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
-import { DEFAULT_WPM, focalIndex, stepWpm, tokenize } from "@random-knowledge/shared/rsvp";
+import { DEFAULT_WPM } from "@random-knowledge/shared/rsvp";
+import { useSpeedReader } from "@random-knowledge/shared/hooks/use-speed-reader";
+import type { SavedSpeed } from "@random-knowledge/shared/view-props";
 import { radius, useTheme } from "../../lib/theme";
 import { ErrorBox } from "../ErrorBox";
 
 
-export type SavedSpeed = { loading: boolean; data: number | null; error: string | null };
+export type { SavedSpeed };
 
 /** Full-screen RSVP reader: one word at a time with the focal letter highlighted. */
 export function SpeedReader({ text, onClose, saved }: { text: string; onClose: () => void; saved?: SavedSpeed }) {
   const theme = useTheme();
-  const words = useMemo(() => tokenize(text), [text]);
-  // The saved speed, until − or + changes it for this reading.
-  const [chosen, setChosen] = useState<number | null>(null);
-  const wpm = chosen ?? saved?.data ?? DEFAULT_WPM;
-  const loading = saved?.loading ?? false;
-  const { index, isPlaying, progress, togglePlay, restart } = useRsvpPlayback(words.length, wpm, loading);
-
-  const word = words[index] ?? "";
-  const focal = focalIndex(word);
+  const { isPlaying, progress, togglePlay, restart, empty, wpm, loading, word, focal, slower, faster } = useSpeedReader(text, saved);
   const control = [styles.control, { borderColor: theme.border }];
 
   return (
@@ -35,7 +27,7 @@ export function SpeedReader({ text, onClose, saved }: { text: string; onClose: (
         {saved?.error && <ErrorBox message={`Could not load your saved speed, so this is ${DEFAULT_WPM} WPM: ${saved.error}`} />}
 
         <View style={styles.center}>
-          {words.length === 0 ? (
+          {empty ? (
             <Text style={{ color: theme.fgMuted }}>Nothing to read.</Text>
           ) : (
             <View style={styles.word} accessibilityLiveRegion="none">
@@ -58,10 +50,10 @@ export function SpeedReader({ text, onClose, saved }: { text: string; onClose: (
             <Pressable accessibilityRole="button" accessibilityLabel={isPlaying ? "Pause" : "Play"} onPress={togglePlay} disabled={loading} style={[styles.control, styles.play, { borderColor: theme.accent }]}>
               <Text style={{ color: theme.accent, fontWeight: "800" }}>{isPlaying ? "❚❚ Pause" : "▶ Play"}</Text>
             </Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel="Slower" onPress={() => setChosen(stepWpm(wpm, -1))} style={control}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Slower" onPress={slower} style={control}>
               <Text style={{ color: theme.fgMuted }}>−</Text>
             </Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel="Faster" onPress={() => setChosen(stepWpm(wpm, 1))} style={control}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Faster" onPress={faster} style={control}>
               <Text style={{ color: theme.fgMuted }}>+</Text>
             </Pressable>
           </View>

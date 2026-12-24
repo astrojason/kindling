@@ -1,3 +1,4 @@
+import { preReviewProps, quizProps, resultsProps } from "@random-knowledge/shared/phase-props";
 import { useEffect, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SymbolView } from "expo-symbols";
@@ -142,14 +143,14 @@ export function DailyLessonScreen({ onFlowChange, onOpenReview, onOpenNote, refr
 
 function LessonPhase({ state, uid }: { state: ReturnType<typeof useDailyLesson>; uid?: string }) {
   const theme = useTheme();
-  const { phase, lessonKey: date, lesson, progress, quiz, preReview, errorMessage, actions } = state;
+  const { phase, lessonKey: date, lesson, progress, errorMessage, actions } = state;
   if (phase === "loading") return <LoadingView text="Setting things up" />;
   if (phase === "generating") return <LoadingView text="Researching and checking today’s lesson" />;
   if (phase === "error") return <ErrorView message={errorMessage ?? "Unknown error"} onRetry={actions.retry} />;
   if (!lesson) return null;
-  if (phase === "prereview") return <PreReviewView lesson={lesson} preReview={preReview} onAnswer={actions.answerPreReview} onSkip={actions.skipPreReview} />;
+  if (phase === "prereview") return <PreReviewView {...preReviewProps(lesson, state)} />;
   if (phase === "lesson") return <LessonView lesson={lesson} date={date} onStartQuiz={actions.startQuiz} />;
-  if (phase === "quiz") return <QuizView lesson={lesson} quiz={quiz} onSelect={actions.selectOption} onNext={actions.nextQuestion} />;
+  if (phase === "quiz") return <QuizView {...quizProps(lesson, state)} />;
   if (phase !== "done" || !progress) return null;
   const next = state.plan.find((item) => item.status === "ready" && !item.done && item.key !== date);
   const waiting = state.plan.some((item) => !item.done && item.key !== date && (item.status === "queued" || item.status === "generating"));
@@ -161,16 +162,7 @@ function LessonPhase({ state, uid }: { state: ReturnType<typeof useDailyLesson>;
           {next ? <Button title={`Next lesson: ${next.title}`} onPress={() => void actions.openLesson(next.key)} /> : <LoadingView text="Preparing" />}
         </View>
       )}
-    <DoneView
-      lesson={lesson}
-      date={date}
-      progress={progress}
-      uid={uid}
-      earnedXp={state.earnedXp}
-      rewardError={state.rewardError}
-      onMore={() => actions.adjustWeight(lesson.category, 4)}
-      onLess={() => actions.adjustWeight(lesson.category, -4)}
-    />
+      <DoneView {...resultsProps(lesson, state)} progress={progress} uid={uid} />
     </View>
   );
 }

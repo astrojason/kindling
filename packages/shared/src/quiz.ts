@@ -24,3 +24,10 @@ export function advanceQuiz(quiz: QuizState, questionCount: number): QuizState |
   }
   return "complete";
 }
+
+/** How an option looks once a question has been answered. */
+export function answerState(selected: number | null, index: number, correctIndex: number): "idle" | "correct" | "incorrect" {
+  if (selected === null) return "idle";
+  if (index === correctIndex) return "correct";
+  return index === selected ? "incorrect" : "idle";
+}

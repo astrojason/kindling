@@ -1,3 +1,4 @@
+import { planSummary } from "@random-knowledge/shared/plan-summary";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { CATEGORIES } from "@random-knowledge/shared/categories";
 import { planRowStatus, type PlanItem } from "@random-knowledge/shared/lesson-plan";
@@ -7,11 +8,7 @@ import { ErrorBox } from "../ErrorBox";
 /** Today's plan as a hero card: each lesson, a retry when preparing failed, and the start button. */
 export function PlanHero({ plan, onOpen, onRetry, onStart }: { plan: PlanItem[]; onOpen: (key: string) => void; onRetry: () => void; onStart: () => void }) {
   const theme = useTheme();
-  const doneCount = plan.filter((item) => item.done).length;
-  const totalMinutes = plan.reduce((sum, item) => sum + (item.minutes ?? 0), 0);
-  const next = plan.find((item) => item.status === "ready" && !item.done);
-  const failed = plan.some((item) => item.status === "error");
-  const preparing = plan.some((item) => item.status === "queued" || item.status === "generating");
+  const { next, doneCount, failed, preparing, totalMinutes, ctaLabel } = planSummary(plan);
   return (
     <View style={[styles.hero, { backgroundColor: theme.heroFrom }]}>
         <View style={[styles.heroGlow, { backgroundColor: theme.heroTo }]} />
@@ -54,7 +51,7 @@ export function PlanHero({ plan, onOpen, onRetry, onStart }: { plan: PlanItem[];
           style={[styles.startButton, { backgroundColor: theme.surface, opacity: next || preparing ? 1 : 0.8 }]}
         >
           <Text style={{ color: theme.accent, fontSize: 18, fontWeight: "800" }}>
-            {next ? (doneCount > 0 ? "Continue today’s plan" : "Start today’s plan") : preparing ? "Preparing your lessons…" : "Review today’s lessons"}
+            {ctaLabel}
           </Text>
         </Pressable>
       </View>

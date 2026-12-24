@@ -1,11 +1,11 @@
 import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import type { Note } from "@random-knowledge/shared/notes";
-import { ageLabel, dueLabel, filterNotes, reviewedLabel, sortNotes, type NoteSort } from "@random-knowledge/shared/notes-view";
-import { getUniqueTags } from "@random-knowledge/shared/tags";
+import { ageLabel, dueLabel, noteList, reviewedLabel, type NoteSort } from "@random-knowledge/shared/notes-view";
 import { radius, useTheme } from "../../lib/theme";
 import { ErrorBox } from "../ErrorBox";
 import { Button, LinkText } from "../ui";
+import { NoteRow } from "./NoteRow";
 import { StrengthBar } from "./StrengthBar";
 
 const SORTS: NoteSort[] = ["recent", "strength", "tag"];
@@ -18,15 +18,14 @@ export function NotesList({ notes, error, notice, onOpen, onCapture, onDiscover 
   const [sort, setSort] = useState<NoteSort>("recent");
   const now = new Date();
 
-  const tags = useMemo(() => ["all", ...getUniqueTags(notes)], [notes]);
-  const visible = useMemo(() => sortNotes(filterNotes(notes, { query, tag }), sort), [notes, query, tag, sort]);
+  const { tags, visible, countLabel } = useMemo(() => noteList(notes, { query, tag, sort }), [notes, query, tag, sort]);
 
   return (
     <View>
       <View style={styles.header}>
         <View>
           <Text style={[styles.title, { color: theme.fgStrong }]}>Notes</Text>
-          <Text style={{ color: theme.fgMuted, fontSize: 12 }}>{visible.length === notes.length ? `${notes.length} notes` : `${visible.length} of ${notes.length}`}</Text>
+          <Text style={{ color: theme.fgMuted, fontSize: 12 }}>{countLabel}</Text>
         </View>
         <View style={{ alignItems: "flex-end", gap: 8 }}>
           <LinkText title="Discover" onPress={onDiscover} />
@@ -70,12 +69,10 @@ export function NotesList({ notes, error, notice, onOpen, onCapture, onDiscover 
             <Text style={{ color: theme.fgMuted, textAlign: "center", paddingVertical: 24 }}>No notes match.</Text>
           ) : (
             visible.map((n) => (
-              <Pressable key={n.id} accessibilityRole="button" onPress={() => onOpen(n.id)} style={[styles.row, { borderColor: theme.border }]}>
-                <Text style={{ color: theme.accent, fontSize: 11, fontWeight: "800", letterSpacing: 0.5 }}>{n.tag.toUpperCase()}</Text>
-                <Text style={{ color: theme.fgStrong, fontSize: 15, fontWeight: "700", marginTop: 2 }}>{n.title}</Text>
+              <NoteRow key={n.id} note={n} onOpen={onOpen}>
                 <Text style={{ color: theme.fgMuted, fontSize: 12, marginTop: 4 }}>added {ageLabel(n.created_at, now)} · reviewed {reviewedLabel(n.last_reviewed_at, now)} · <Text style={dueLabel(n.next_review_at, now) === "due now" ? { color: theme.rust, fontWeight: "800" } : undefined}>{dueLabel(n.next_review_at, now)}</Text></Text>
                 {n.last_rating != null && <View style={{ marginTop: 8 }}><StrengthBar value={n.last_rating} /></View>}
-              </Pressable>
+              </NoteRow>
             ))
           )}
         </>
@@ -92,5 +89,4 @@ const styles = StyleSheet.create({
   sorts: { flexDirection: "row", alignItems: "center", gap: 14, marginBottom: 10 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 14 },
   chip: { borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 5 },
-  row: { borderWidth: 1, borderRadius: radius.sm, padding: 14, marginBottom: 10 },
 });

@@ -1,5 +1,6 @@
 "use client";
 
+import { NOTE_SECTIONS } from "@random-knowledge/shared/note-sections";
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -87,9 +88,7 @@ export function NoteDetail({ uid, note }: { uid: string; note: Note }) {
         <button type="button" onClick={() => setConfirming(true)} className={actionClass}>Delete</button>
       </div>
 
-      <Section title="What did it say?"><MarkdownBody>{note.what_it_said}</MarkdownBody></Section>
-      <Section title="Why does it matter?"><MarkdownBody>{note.why_it_matters}</MarkdownBody></Section>
-      <Section title="How would you explain it?"><MarkdownBody>{note.application}</MarkdownBody></Section>
+      {NOTE_SECTIONS.map(({ field, title }) => <Section key={field} title={title}><MarkdownBody>{note[field]}</MarkdownBody></Section>)}
 
       <PastSessions uid={uid} noteId={note.id} />
 

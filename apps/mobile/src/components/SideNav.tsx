@@ -1,7 +1,8 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { SymbolView } from "expo-symbols";
 import { radius, useTheme } from "../lib/theme";
-import { TABS, type Tab } from "./TabBar";
+import { NavTabs } from "./NavTabs";
+import type { Tab } from "./tabs";
 
 const SIDE_NAV_WIDTH = 76;
 
@@ -11,22 +12,7 @@ export function SideNav({ active, onChange }: { active: Tab; onChange: (tab: Tab
   return (
     <View style={[styles.nav, { backgroundColor: theme.surface, borderColor: theme.border }]} accessibilityRole="tablist">
       <SymbolView name="flame.fill" size={26} tintColor={theme.gold} style={styles.brand} />
-      {TABS.map((tab) => {
-        const selected = tab.key === active;
-        const color = selected ? theme.accent : theme.fgMuted;
-        return (
-          <Pressable
-            key={tab.key}
-            accessibilityRole="tab"
-            accessibilityState={{ selected }}
-            onPress={() => onChange(tab.key)}
-            style={[styles.item, { backgroundColor: selected ? theme.accentSoft : "transparent" }]}
-          >
-            <SymbolView name={tab.icon} size={22} tintColor={color} />
-            <Text style={{ color, fontSize: 11, fontWeight: "800" }}>{tab.label}</Text>
-          </Pressable>
-        );
-      })}
+      <NavTabs active={active} onChange={onChange} iconSize={22} labelWeight="800" itemStyle={(selected) => [styles.item, { backgroundColor: selected ? theme.accentSoft : "transparent" }]} />
     </View>
   );
 }

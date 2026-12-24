@@ -1,13 +1,10 @@
+import { planSummary } from "@random-knowledge/shared/plan-summary";
 import { CATEGORIES } from "@/lib/categories";
 import { planRowStatus, type PlanItem } from "@/lib/lesson-plan";
 
 /** The purple hero card: today's lessons (enough to cover the daily goal), each openable once ready. */
 export function PlanCard({ plan, onStart, onOpen, onRetry }: { plan: PlanItem[]; onStart: () => void; onOpen: (key: string) => void; onRetry: () => void }) {
-  const doneCount = plan.filter((item) => item.done).length;
-  const totalMinutes = plan.reduce((sum, item) => sum + (item.minutes ?? 0), 0);
-  const next = plan.find((item) => item.status === "ready" && !item.done);
-  const failed = plan.some((item) => item.status === "error");
-  const preparing = plan.some((item) => item.status === "queued" || item.status === "generating");
+  const { next, doneCount, failed, preparing, totalMinutes, ctaLabel } = planSummary(plan);
   return (
     <section aria-label="Today's plan" className="rounded-lg bg-gradient-to-b from-hero-from to-hero-to p-5 text-hero-fg shadow-lg">
       <p className="text-xs font-extrabold uppercase tracking-wider opacity-80">Today&apos;s plan</p>
@@ -46,7 +43,7 @@ export function PlanCard({ plan, onStart, onOpen, onRetry }: { plan: PlanItem[];
         onClick={next ? onStart : undefined}
         className="w-full rounded-button bg-surface py-4 text-lg font-extrabold text-accent shadow-sm disabled:opacity-80"
       >
-        {next ? (doneCount > 0 ? "Continue today’s plan" : "Start today’s plan") : preparing ? "Preparing your lessons…" : "Review today’s lessons"}
+        {ctaLabel}
       </button>
     </section>
   );

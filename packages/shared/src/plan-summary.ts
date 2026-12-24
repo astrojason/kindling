@@ -1,0 +1,26 @@
+import type { PlanItem } from "./lesson-plan";
+
+const isPreparing = (item: PlanItem) => item.status === "queued" || item.status === "generating";
+
+/** The label of the plan's main button. */
+function planCta(hasNext: boolean, doneCount: number, preparing: boolean): string {
+  if (hasNext) return doneCount > 0 ? "Continue today’s plan" : "Start today’s plan";
+  return preparing ? "Preparing your lessons…" : "Review today’s lessons";
+}
+
+/** What the plan cards on every screen size show about today's plan. */
+export function planSummary(plan: PlanItem[]) {
+  const next = plan.find((item) => item.status === "ready" && !item.done);
+  const doneCount = plan.filter((item) => item.done).length;
+  const failed = plan.some((item) => item.status === "error");
+  const preparing = plan.some(isPreparing);
+  return {
+    next,
+    doneCount,
+    failed,
+    preparing,
+    allDone: !next && !preparing && !failed && plan.length > 0,
+    totalMinutes: plan.reduce((sum, item) => sum + (item.minutes ?? 0), 0),
+    ctaLabel: planCta(!!next, doneCount, preparing),
+  };
+}

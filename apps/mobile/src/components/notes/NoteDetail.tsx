@@ -1,3 +1,4 @@
+import { NOTE_SECTIONS } from "@random-knowledge/shared/note-sections";
 import { useEffect, useState, type ReactNode } from "react";
 import { Alert, AppState, Linking, StyleSheet, Text, View } from "react-native";
 import type { Note } from "@random-knowledge/shared/notes";
@@ -104,9 +105,7 @@ export function NoteDetail({ uid, note, onBack, onEdit, onQuiz, onDeleted }: { u
       </View>
       {error && <ErrorBox message={error} />}
 
-      <Section title="What did it say?"><MarkdownBody>{note.what_it_said}</MarkdownBody></Section>
-      <Section title="Why does it matter?"><MarkdownBody>{note.why_it_matters}</MarkdownBody></Section>
-      <Section title="How would you explain it?"><MarkdownBody>{note.application}</MarkdownBody></Section>
+      {NOTE_SECTIONS.map(({ field, title }) => <Section key={field} title={title}><MarkdownBody>{note[field]}</MarkdownBody></Section>)}
       <PastSessions uid={uid} noteId={note.id} />
     </View>
   );

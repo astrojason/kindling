@@ -4,8 +4,7 @@ import { useMemo } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import type { Note } from "@random-knowledge/shared/notes";
-import { ageLabel, dueLabel, filterNotes, reviewedLabel, sortNotes, type NoteSort } from "@random-knowledge/shared/notes-view";
-import { getUniqueTags } from "@random-knowledge/shared/tags";
+import { ageLabel, dueLabel, noteList, reviewedLabel, type NoteSort } from "@random-knowledge/shared/notes-view";
 import { StrengthBar } from "./StrengthBar";
 import { fieldClass } from "@/components/form/field";
 import { useUrlParam } from "@/lib/useUrlParam";
@@ -23,15 +22,14 @@ export function NotesLibrary({ notes, error = null, now = new Date() }: { notes:
   // A note opened from the list keeps the filters, so the list beside it (on a desktop) stays as it was.
   const filters = useSearchParams().toString();
 
-  const tags = useMemo(() => ["all", ...getUniqueTags(notes)], [notes]);
-  const visible = useMemo(() => sortNotes(filterNotes(notes, { query, tag }), sort), [notes, query, tag, sort]);
+  const { tags, visible, countLabel } = useMemo(() => noteList(notes, { query, tag, sort }), [notes, query, tag, sort]);
 
   return (
     <div>
       <div className="mb-4 flex items-end justify-between gap-3">
         <div>
           <h1 className="font-heading text-xl font-bold text-fg-strong lg:hidden">Notes</h1>
-          <p className="text-xs text-fg-muted">{visible.length === notes.length ? `${notes.length} notes` : `${visible.length} of ${notes.length}`}</p>
+          <p className="text-xs text-fg-muted">{countLabel}</p>
         </div>
         <div className="flex items-center gap-3">
           <Link href="/discover" className="text-sm font-bold text-fg-muted hover:text-fg">Explore</Link>

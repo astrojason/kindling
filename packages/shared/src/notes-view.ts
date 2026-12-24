@@ -1,3 +1,4 @@
+import { getUniqueTags } from "./tags";
 import type { Note } from "./notes";
 
 export type NoteSort = "recent" | "strength" | "tag";
@@ -66,4 +67,14 @@ export function dueLabel(ts: HasDate, now: Date = new Date()): string {
   if (days === 1) return "tomorrow";
   if (days < 7) return `in ${days}d`;
   return `in ${Math.floor(days / 7)}w`;
+}
+
+/** The tag chips and the filtered, sorted notes of the archive. */
+export function noteList(notes: Note[], { query, tag, sort }: { query: string; tag: string; sort: NoteSort }) {
+  const visible = sortNotes(filterNotes(notes, { query, tag }), sort);
+  return {
+    tags: ["all", ...getUniqueTags(notes)],
+    visible,
+    countLabel: visible.length === notes.length ? `${notes.length} notes` : `${visible.length} of ${notes.length}`,
+  };
 }

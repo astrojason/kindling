@@ -1,3 +1,4 @@
+import { planSummary } from "@random-knowledge/shared/plan-summary";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { CATEGORIES } from "@random-knowledge/shared/categories";
 import type { PlanItem } from "@random-knowledge/shared/lesson-plan";
@@ -10,14 +11,9 @@ const heroMuted = "rgba(255,255,255,0.8)";
 
 export function TabletHero({ plan, stats, date, onStart, onRetry }: { plan: PlanItem[]; stats: StatsData | null; date: string; onStart: () => void; onRetry: () => void }) {
   const theme = useTheme();
-  const next = plan.find((item) => item.status === "ready" && !item.done);
-  const doneCount = plan.filter((item) => item.done).length;
-  const failed = plan.some((item) => item.status === "error");
-  const preparing = plan.some((item) => item.status === "queued" || item.status === "generating");
-  const allDone = !next && !preparing && !failed && plan.length > 0;
+  const { next, failed, preparing, allDone, ctaLabel } = planSummary(plan);
   const minutes = stats ? minutesOn(stats, date) : 0;
   const goal = stats?.goalMinutes ?? 0;
-  const ctaLabel = next ? (doneCount > 0 ? "Continue today’s plan" : "Start today’s plan") : preparing ? "Preparing your lessons…" : "Review today’s lessons";
   return (
     <View style={[styles.hero, { backgroundColor: theme.heroFrom }]}>
       <View style={styles.heroMain}>

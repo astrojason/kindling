@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import type { CreateNoteInput } from "@random-knowledge/shared/notes";
+import type { NoteFormProps } from "@random-knowledge/shared/view-props";
 import { useNoteForm } from "@random-knowledge/shared/hooks/use-note-form";
 import { radius, useTheme } from "../../lib/theme";
 import { ErrorBox } from "../ErrorBox";
@@ -7,19 +7,8 @@ import { Button } from "../ui";
 import { Field } from "./Field";
 
 /** Create or edit a note. Everything but the source link is required; saving shows progress and any failure in full. */
-export function NoteForm({
-  initial,
-  existingTags = [],
-  submitLabel = "Save note",
-  onSubmit,
-  onCancel,
-}: {
-  initial?: Partial<CreateNoteInput>;
-  existingTags?: string[];
-  submitLabel?: string;
-  onSubmit: (input: CreateNoteInput) => Promise<void>;
-  onCancel: () => void;
-}) {
+export function NoteForm({ initial, existingTags = [], submitLabel = "Save note", onSubmit, onCancel }: NoteFormProps) {
+
   const theme = useTheme();
   const { values, set, busy, error, submit } = useNoteForm(initial, onSubmit);
 

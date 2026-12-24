@@ -3,8 +3,6 @@
 import {
   createContext,
   useContext,
-  useEffect,
-  useState,
   type ReactNode,
 } from "react";
 import {
@@ -14,6 +12,7 @@ import {
   signOut as firebaseSignOut,
   type User,
 } from "firebase/auth";
+import { useAuthState, type SubscribeToAuth } from "@random-knowledge/shared/hooks/use-auth-state";
 import { auth } from "@/lib/firebase";
 import type { AuthClaims } from "@/lib/auth-guard";
 
@@ -28,49 +27,19 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+const subscribe: SubscribeToAuth<User> = (next, failed) => onAuthStateChanged(auth, next, failed);
+
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
-  const [claims, setClaims] = useState<AuthClaims | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { user, claims, loading, error, clearError, attempt } = useAuthState(subscribe);
 
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(
-      auth,
-      async (u) => {
-        setUser(u);
-        try {
-          setClaims(u ? ((await u.getIdTokenResult()).claims as AuthClaims) : null);
-        } catch (err) {
-          console.error("Failed to read ID token claims", err);
-          setClaims(null);
-        }
-        setLoading(false);
-      },
-      (err) => {
-        setError(err.message);
-        setLoading(false);
-      }
-    );
-    return unsubscribe;
-  }, []);
-
-  const signIn = async () => {
-    setError(null);
-    try {
-      await signInWithPopup(auth, new GoogleAuthProvider());
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Sign-in failed");
-    }
+  const signIn = () => {
+    clearError();
+    return attempt(() => signInWithPopup(auth, new GoogleAuthProvider()), "Sign-in failed");
   };
 
-  const signOut = async () => {
-    setError(null);
-    try {
-      await firebaseSignOut(auth);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Sign-out failed");
-    }
+  const signOut = () => {
+    clearError();
+    return attempt(() => firebaseSignOut(auth), "Sign-out failed");
   };
 
   return (

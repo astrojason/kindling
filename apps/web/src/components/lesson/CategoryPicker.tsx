@@ -1,33 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import type { CategoryPickerProps } from "@random-knowledge/shared/view-props";
+import { useCategorySelection } from "@random-knowledge/shared/hooks/use-category-selection";
 import { CATEGORIES, CATEGORY_KEYS, type CategoryKey } from "@/lib/categories";
 
-export function CategoryPicker({ selectedCategories, onSave, onCancel, editing = Boolean(onCancel), compact = false }: {
-  selectedCategories: CategoryKey[];
-  onSave: (categories: CategoryKey[]) => Promise<void>;
-  onCancel?: () => void;
-  /** Changing an existing choice (not the first-run one): different wording and button. Defaults to true when there is a cancel. */
-  editing?: boolean;
-  /** Sits inside a settings page: a section-sized heading and no divider under it. */
-  compact?: boolean;
-}) {
-  const [selected, setSelected] = useState(selectedCategories);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function save() {
-    if (saving || !selected.length) return;
-    setSaving(true);
-    setError(null);
-    try {
-      await onSave(selected);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save your categories. Please try again.");
-    } finally {
-      setSaving(false);
-    }
-  }
+export function CategoryPicker({ selectedCategories, onSave, onCancel, editing = Boolean(onCancel), compact = false }: CategoryPickerProps<CategoryKey>) {
+  const { selected, setSelected, saving, error, save } = useCategorySelection(selectedCategories, onSave);
 
   return (
     <form onSubmit={(event) => { event.preventDefault(); void save(); }} className={compact ? "" : "mb-6 border-b border-border pb-6"}>

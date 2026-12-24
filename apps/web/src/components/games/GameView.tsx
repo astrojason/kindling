@@ -1,5 +1,6 @@
 "use client";
 
+import type { GameViewProps } from "@random-knowledge/shared/view-props";
 import { useGameResult } from "@random-knowledge/shared/hooks/use-game-result";
 import { OrderGame } from "@/components/games/OrderGame";
 import { PairsGame } from "@/components/games/PairsGame";
@@ -10,7 +11,7 @@ import type { Game } from "@/lib/games";
 const TITLES: Record<Game["kind"], string> = { pairs: "Match pairs", order: "Put in order", trueFalse: "True or false" };
 
 /** The bonus mini-game after a lesson: play once, then points and time are saved with visible progress and errors. */
-export function GameView({ uid, date, game, played, onPlayed }: { uid: string; date: string; game: Game; played: boolean; onPlayed: () => void }) {
+export function GameView({ uid, date, game, played, onPlayed }: GameViewProps) {
   const { phase, error, result, start, finish } = useGameResult(store, { uid, date, played, onPlayed });
 
   const seed = `${date}-${game.kind}`;

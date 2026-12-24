@@ -7,6 +7,7 @@ import { LoadingView } from "@/components/lesson/LoadingView";
 import { NextLessonPrompt } from "@/components/lesson/NextLessonPrompt";
 import { PreReviewView } from "@/components/lesson/PreReviewView";
 import { QuizView } from "@/components/lesson/QuizView";
+import { preReviewProps, quizProps, resultsProps } from "@random-knowledge/shared/phase-props";
 import type { useDailyLesson } from "@/lib/useDailyLesson";
 
 export type LessonState = ReturnType<typeof useDailyLesson>;
@@ -22,18 +23,16 @@ export function LessonPhase({ state, uid }: { state: LessonState; uid?: string }
 }
 
 function LoadedLesson({ state, uid }: { state: LessonState; uid?: string }) {
-  const { phase, lessonKey: date, lesson, progress, quiz, preReview, actions } = state;
+  const { phase, lessonKey: date, lesson, progress, actions } = state;
   if (!lesson) return null;
-  if (phase === "prereview") return <PreReviewView lesson={lesson} preReview={preReview} onAnswer={actions.answerPreReview} onSkip={actions.skipPreReview} />;
+  if (phase === "prereview") return <PreReviewView {...preReviewProps(lesson, state)} />;
   if (phase === "lesson") return <LessonView lesson={lesson} date={date} onStartQuiz={actions.startQuiz} />;
-  if (phase === "quiz") return <QuizView lesson={lesson} quiz={quiz} onSelect={actions.selectOption} onNext={actions.nextQuestion} />;
+  if (phase === "quiz") return <QuizView {...quizProps(lesson, state)} />;
   if (phase !== "done" || !progress) return null;
   return (
     <>
       <NextLessonPrompt plan={state.plan} currentKey={date} />
-      <DoneView lesson={lesson} date={date} progress={progress} uid={uid} earnedXp={state.earnedXp} rewardError={state.rewardError}
-        onMore={() => actions.adjustWeight(lesson.category, 4)}
-        onLess={() => actions.adjustWeight(lesson.category, -4)} />
+      <DoneView {...resultsProps(lesson, state)} progress={progress} uid={uid} />
     </>
   );
 }

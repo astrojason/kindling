@@ -1,8 +1,9 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import type { Note } from "@random-knowledge/shared/notes";
 import { dueLabel } from "@random-knowledge/shared/notes-view";
-import { radius, useTheme } from "../../lib/theme";
+import { useTheme } from "../../lib/theme";
 import { ErrorBox } from "../ErrorBox";
+import { NoteRow } from "./NoteRow";
 
 /** The notes picked for today's review, each opening the note; nothing at all when there are none. */
 export function DueNotes({ due, error, onOpen }: { due: Note[]; error: string | null; onOpen: (id: string) => void }) {
@@ -14,14 +15,10 @@ export function DueNotes({ due, error, onOpen }: { due: Note[]; error: string | 
     <View style={{ marginBottom: 18 }}>
       <Text style={{ color: theme.fgStrong, fontSize: 15, fontWeight: "800", marginBottom: 8 }}>{due.length} {due.length === 1 ? "note" : "notes"} to recall</Text>
       {due.map((n) => (
-        <Pressable key={n.id} accessibilityRole="button" onPress={() => onOpen(n.id)} style={[styles.row, { borderColor: theme.border }]}>
-          <Text style={{ color: theme.accent, fontSize: 11, fontWeight: "800", letterSpacing: 0.5 }}>{n.tag.toUpperCase()}</Text>
-          <Text style={{ color: theme.fgStrong, fontSize: 15, fontWeight: "700", marginTop: 2 }}>{n.title}</Text>
+        <NoteRow key={n.id} note={n} onOpen={onOpen}>
           <Text style={{ color: theme.fgMuted, fontSize: 12, marginTop: 3 }}>{dueLabel(n.next_review_at)}</Text>
-        </Pressable>
+        </NoteRow>
       ))}
     </View>
   );
 }
-
-const styles = StyleSheet.create({ row: { borderWidth: 1, borderRadius: radius.sm, padding: 14, marginBottom: 8 } });
